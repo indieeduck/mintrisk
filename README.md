@@ -9,7 +9,16 @@
 
 No account, no API key, no KYC.
 Free: 2 calls / 10 min / IP, 10 / day.
-Paid: 3 USDC on Base to `0x4D8719746878DADB2CFAc0517b23dcBd17C97aDb`, then
+Paid: 3 USDC on Base, two ways:
+
+**x402 v2 (for AI agents, automatic):** call the endpoint without payment → `402` with `PAYMENT-REQUIRED`
+(base64 JSON: `eip155:8453`, USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`, `amount` `3000000`, `payTo` our wallet).
+Retry the same URL with `PAYMENT-SIGNATURE: <base64 PaymentPayload>` (EIP-3009 authorization signed by the buyer).
+We verify + settle via Radius facilitator (`https://facilitator.radiustech.xyz`) and return the report with a
+`PAYMENT-RESPONSE` header containing the settlement tx. No API key, no signup, any x402 v2 client works.
+Facilitator can be overridden with `X402_FACILITATOR`.
+
+**Manual:** send the USDC transfer, then
 `GET /api/paid?mint=<MINT>&tx=0x<txhash>` — the server verifies the USDC transfer receipt on-chain and burns the hash.
 
 Data: Solana public RPC, Jupiter lite API, DexScreener. Heuristic screen, not financial advice.

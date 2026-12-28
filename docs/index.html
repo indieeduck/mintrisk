@@ -23,6 +23,14 @@ pre{padding:12px;overflow:auto;font-size:13px}code{padding:1px 5px}
 
 <div class="card">
 <h2>Pay per report (3 USDC on Base)</h2>
+<p><b>For AI agents — x402 (automatic):</b> call the endpoint with no payment header; you get <code>402</code> with a
+<code>PAYMENT-REQUIRED</code> header (base64 JSON, x402 v2, <code>eip155:8453</code>, 3000000 atomic USDC).
+Sign the EIP-3009 authorization and retry the same request with the base64 payload in
+<code>PAYMENT-SIGNATURE</code>. The server verifies and settles through Radius facilitator and returns the report with a
+<code>PAYMENT-RESPONSE</code> header (tx hash). No API key, no signup. Any x402 v2 client works.</p>
+<pre>curl "https://lcd-document-girls-tribunal.trycloudflare.com/api/mint-risk?mint=&lt;MINT&gt;"   # -> 402 + PAYMENT-REQUIRED
+curl -H "PAYMENT-SIGNATURE: &lt;base64 PaymentPayload&gt;" "https://lcd-document-girls-tribunal.trycloudflare.com/api/mint-risk?mint=&lt;MINT&gt;"</pre>
+<p><b>Manual:</b></p>
 <ol>
 <li>Send <b>3 USDC</b> on <b>Base</b> to:<br><code>0x4D8719746878DADB2CFAc0517b23dcBd17C97aDb</code></li>
 <li>Call the paid endpoint with your tx hash:<br>

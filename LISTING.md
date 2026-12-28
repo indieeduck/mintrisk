@@ -1,7 +1,7 @@
 # MintRisk — distribution copy
 
 ## One-liner
-Solana token due diligence in one JSON call: mint/freeze authorities, top-holder concentration, dev holdings, liquidity, risk score 0-100. No signup, no KYC, pay 3 USDC on Base per report, or try it free (10/day).
+Solana token due diligence in one JSON call: mint/freeze authorities, top-holder concentration, dev holdings, liquidity, risk score 0-100. No signup, no KYC, pay 3 USDC on Base per report, or try it free (10/day). Also speaks x402 v2 (HTTP 402 + EIP-3009) so AI agents can pay per call automatically.
 
 ## Directory listing (short)
 MintRisk API — GET one URL, get a structured risk report for any Solana SPL mint:

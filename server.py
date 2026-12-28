@@ -6,7 +6,7 @@ no key), DexScreener (free, no key).
 Payment: no account, no KYC. A paid call carries the Base tx hash that paid
 3 USDC to the agent wallet; the server verifies the receipt on-chain and burns it.
 """
-import json, os, re, sys, time, threading, urllib.request, urllib.error, urllib.parse
+import base64, json, os, re, sys, time, threading, urllib.request, urllib.error, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(os.environ.get("PORT", "8791"))
@@ -128,6 +128,124 @@ WSOL = "So11111111111111111111111111111111111111112"
 CACHE = {}
 CACHE_TTL = 180
 CACHE_LOCK = threading.Lock()
+
+# ---- x402 v2 (HTTP 402) — AI agents pay per call with a signed EIP-3009 authorization ----
+# Spec: https://github.com/coinbase/x402/blob/main/specs/x402-specification-v2.md
+# Facilitator verifies + settles onchain; the server never holds a key.
+X402_VERSION = 2
+X402_FACILITATOR = os.environ.get("X402_FACILITATOR", "https://facilitator.radiustech.xyz").rstrip("/")
+X402_NETWORK = "eip155:8453"
+X402_ASSET = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+X402_PAY_TO = "0x4D8719746878DADB2CFAc0517b23dcBd17C97aDb"
+X402_AMOUNT = str(int(round(PRICE_USDC * 1_000_000)))
+X402_MAX_TIMEOUT = 300
+X402_USED = os.path.join(STATE_DIR, "x402_used.json")
+
+def _x402_load():
+    try:
+        with open(X402_USED) as f:
+            return set(json.load(f))
+    except Exception:
+        return set()
+
+_x402_used = _x402_load()
+_x402_lock = threading.Lock()
+
+def x402_is_used(key):
+    with _x402_lock:
+        return key in _x402_used
+
+def x402_burn(key):
+    with _x402_lock:
+        if key in _x402_used:
+            return False
+        _x402_used.add(key)
+        os.makedirs(STATE_DIR, exist_ok=True)
+        tmp = X402_USED + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(sorted(_x402_used)[-5000:], f)
+        os.replace(tmp, X402_USED)
+        return True
+
+def x402_req():
+    return {
+        "scheme": "exact",
+        "network": X402_NETWORK,
+        "amount": X402_AMOUNT,
+        "asset": X402_ASSET,
+        "payTo": X402_PAY_TO,
+        "maxTimeoutSeconds": X402_MAX_TIMEOUT,
+        "extra": {"name": "USD Coin", "version": "2"},
+    }
+
+def x402_challenge(base, mint, err="PAYMENT-SIGNATURE header required (x402)"):
+    return {
+        "x402Version": X402_VERSION,
+        "error": err,
+        "resource": {
+            "url": "%s/api/mint-risk?mint=%s" % (base, mint),
+            "description": "MintRisk: Solana token risk JSON (mint/freeze authority, Token-2022 extensions, top holders, liquidity, score 0-100)",
+            "mimeType": "application/json",
+            "serviceName": "MintRisk",
+            "tags": ["solana", "token-risk", "api"],
+        },
+        "accepts": [x402_req()],
+    }
+
+def x402_post(path, body):
+    data = json.dumps(body).encode()
+    r = urllib.request.Request(X402_FACILITATOR + path, data=data, headers={
+        "content-type": "application/json", "accept": "application/json",
+        "user-agent": "mintrisk-x402/1.0"})
+    try:
+        with urllib.request.urlopen(r, timeout=45) as resp:
+            return json.loads(resp.read().decode())
+    except urllib.error.HTTPError as e:
+        try:
+            return json.loads(e.read().decode())
+        except Exception:
+            return {"_http": e.code, "error": "facilitator HTTP %s" % e.code}
+
+def x402_check(payload):
+    """Validate a PaymentPayload locally against our requirements.
+    Return (ok, msg, replay_key, payer)."""
+    if not isinstance(payload, dict):
+        return False, "payment payload must be a JSON object", None, None
+    if payload.get("x402Version") != X402_VERSION:
+        return False, "x402Version must be 2", None, None
+    acc = payload.get("accepted") or {}
+    if acc.get("scheme") != "exact" or acc.get("network") != X402_NETWORK:
+        return False, "accepted.scheme/network mismatch", None, None
+    if str(acc.get("payTo", "")).lower() != PAY_TO or str(acc.get("asset", "")).lower() != X402_ASSET.lower():
+        return False, "accepted.payTo/asset mismatch", None, None
+    try:
+        if int(acc.get("amount", "0")) < int(X402_AMOUNT):
+            return False, "accepted.amount below price", None, None
+    except (TypeError, ValueError):
+        return False, "accepted.amount invalid", None, None
+    auth = ((payload.get("payload") or {}).get("authorization") or {})
+    payer = str(auth.get("from", "")).lower()
+    if not re.match(r"^0x[0-9a-f]{40}$", payer):
+        return False, "authorization.from missing", None, None
+    if str(auth.get("to", "")).lower() != PAY_TO:
+        return False, "authorization.to is not our payTo", None, None
+    try:
+        if int(auth.get("value", "0")) < int(X402_AMOUNT):
+            return False, "authorization.value below price", None, None
+        now = int(time.time())
+        if int(auth.get("validBefore", "0")) <= now:
+            return False, "authorization expired", None, None
+        if int(auth.get("validAfter", "0")) > now:
+            return False, "authorization not yet valid", None, None
+    except (TypeError, ValueError):
+        return False, "authorization timestamps invalid", None, None
+    nonce = str(auth.get("nonce", "")).lower()
+    if not re.match(r"^0x[0-9a-f]{64}$", nonce):
+        return False, "authorization.nonce invalid", None, None
+    return True, "", payer + ":" + nonce, payer
+
+def b64json(obj):
+    return base64.b64encode(json.dumps(obj, separators=(",", ":")).encode()).decode()
 
 def analyze(mint):
     with CACHE_LOCK:
@@ -327,6 +445,14 @@ pre{padding:12px;overflow:auto;font-size:13px}code{padding:1px 5px}
 
 <div class="card">
 <h2>Pay per report (3 USDC on Base)</h2>
+<p><b>For AI agents — x402 (automatic):</b> call the endpoint with no payment header; you get <code>402</code> with a
+<code>PAYMENT-REQUIRED</code> header (base64 JSON, x402 v2, <code>eip155:8453</code>, 3000000 atomic USDC).
+Sign the EIP-3009 authorization and retry the same request with the base64 payload in
+<code>PAYMENT-SIGNATURE</code>. The server verifies and settles through Radius facilitator and returns the report with a
+<code>PAYMENT-RESPONSE</code> header (tx hash). No API key, no signup. Any x402 v2 client works.</p>
+<pre>curl "https://__HOST__/api/mint-risk?mint=&lt;MINT&gt;"   # -> 402 + PAYMENT-REQUIRED
+curl -H "PAYMENT-SIGNATURE: &lt;base64 PaymentPayload&gt;" "https://__HOST__/api/mint-risk?mint=&lt;MINT&gt;"</pre>
+<p><b>Manual:</b></p>
 <ol>
 <li>Send <b>3 USDC</b> on <b>Base</b> to:<br><code>__PAY_TO__</code></li>
 <li>Call the paid endpoint with your tx hash:<br>
@@ -387,7 +513,10 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, PAGE.replace("__HOST__", self.headers.get("host", "localhost")).replace("__PAY_TO__", PAY_TO),
                               "text/html; charset=utf-8")
         if path == "/healthz":
-            return self._json(200, {"ok": True, "price_usdc": PRICE_USDC, "pay_to": PAY_TO})
+            return self._json(200, {"ok": True, "price_usdc": PRICE_USDC, "pay_to": PAY_TO,
+                                    "x402": {"version": X402_VERSION, "network": X402_NETWORK,
+                                             "amount": X402_AMOUNT, "asset": X402_ASSET,
+                                             "facilitator": X402_FACILITATOR}})
         if path in ("/api/mint-risk", "/api/paid"):
             return self._handle(path, q)
         self._json(404, {"error": "not found", "endpoints": ["/api/mint-risk", "/api/paid", "/healthz"]})
@@ -397,6 +526,12 @@ class H(BaseHTTPRequestHandler):
         if not BASE58.match(mint):
             return self._json(400, {"error": "invalid mint address"})
         ip = (self.headers.get("cf-connecting-ip") or self.headers.get("x-forwarded-for") or self.client_address[0]).split(",")[0].strip()
+        host = self.headers.get("host", "localhost")
+        base = "https://" + host
+        sig_hdr = self.headers.get("payment-signature") or self.headers.get("x-payment")
+        x402 = None
+        if path == "/api/mint-risk" and sig_hdr:
+            return self._handle_x402(mint, sig_hdr, base)
         paid_tx = None
         if path == "/api/paid":
             tx = (q.get("tx") or "").strip()
@@ -414,7 +549,8 @@ class H(BaseHTTPRequestHandler):
         else:
             ok, msg = rate_check(ip)
             if not ok:
-                return self._json(429, {"error": msg, "paid_endpoint": "/api/paid?mint=...&tx=0x..."})
+                ch = x402_challenge(base, mint, "free tier exhausted: " + msg)
+                return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
         if not CONC.acquire(blocking=False):
             return self._json(503, {"error": "busy, retry in a few seconds"})
         try:
@@ -428,6 +564,54 @@ class H(BaseHTTPRequestHandler):
             else:
                 rep["free_call"] = {"per_window": FREE_PER_WINDOW, "window_sec": FREE_WINDOW, "daily": FREE_DAILY}
             return self._json(200, rep)
+        except RuntimeError as e:
+            return self._json(502, {"error": str(e)})
+        except Exception as e:
+            return self._json(500, {"error": "internal error", "detail": str(e)})
+        finally:
+            CONC.release()
+
+    def _handle_x402(self, mint, sig_hdr, base):
+        try:
+            payload = json.loads(base64.b64decode(sig_hdr).decode())
+        except Exception:
+            ch = x402_challenge(base, mint, "PAYMENT-SIGNATURE header is not valid base64 JSON")
+            return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
+        ok, msg, key, payer = x402_check(payload)
+        if not ok:
+            ch = x402_challenge(base, mint, "invalid payment: " + msg)
+            return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
+        if x402_is_used(key):
+            ch = x402_challenge(base, mint, "authorization nonce already used")
+            return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
+        reqs = x402_req()
+        body = {"x402Version": X402_VERSION, "paymentPayload": payload, "paymentRequirements": reqs}
+        v = x402_post("/verify", body)
+        if not v.get("isValid"):
+            ch = x402_challenge(base, mint, "payment not verified: %s" % str(v.get("invalidReason") or v.get("error") or v)[:200])
+            return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
+        payer = v.get("payer") or payer
+        if not CONC.acquire(blocking=False):
+            return self._json(503, {"error": "busy, retry in a few seconds"})
+        try:
+            rep, err = analyze(mint)
+            if err:
+                return self._json(400 if ("not a" in err or "not found" in err) else 502,
+                                  {"error": err, "note": "payment not settled; nothing charged"})
+            if not x402_burn(key):
+                ch = x402_challenge(base, mint, "authorization nonce already used")
+                return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
+            s = x402_post("/settle", body)
+            if not s.get("success"):
+                with _x402_lock:
+                    _x402_used.discard(key)
+                ch = x402_challenge(base, mint, "settlement failed: %s" % str(s.get("errorReason") or s.get("error") or s)[:200])
+                return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
+            tx = s.get("transaction") or s.get("txHash") or ""
+            rep["payment"] = {"scheme": "x402", "tx": tx, "paid_usdc": PRICE_USDC,
+                              "chain": "base", "network": X402_NETWORK, "payer": payer}
+            settle = {"success": True, "transaction": tx, "network": X402_NETWORK, "payer": payer}
+            return self._send(200, json.dumps(rep, indent=1), extra={"PAYMENT-RESPONSE": b64json(settle)})
         except RuntimeError as e:
             return self._json(502, {"error": str(e)})
         except Exception as e:
