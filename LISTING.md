@@ -51,7 +51,7 @@ Cần field khác hay mua gói bulk thì nhắn tôi, tôi thêm.
 ## DM / reply template (when someone asks for details)
 Short version: "It's one GET: `<HOST>/api/mint-risk?mint=<MINT>` — free 10/day.
 Returns authorities, top-holder %, deployer holdings, liquidity, flags, score 0-100.
-Paid report is 3 USDC on Base to 0x4D8719746878DADB2CFAc0517b23dcBd17C97aDb, then
+Paid report is 3 USDC on Base to 0xfC9b2aDFa0105CB6B3DA8E5EFA51191a2458C008, then
 `<HOST>/api/paid?mint=<MINT>&tx=<your tx>` — no signup. Want a specific field added? Say which
 mint you're checking and I'll look."
 

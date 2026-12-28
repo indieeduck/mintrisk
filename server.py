@@ -14,7 +14,7 @@ SOL_RPC = os.environ.get("SOL_RPC", "https://api.mainnet-beta.solana.com")
 BASE_RPC = os.environ.get("BASE_RPC", "https://mainnet.base.org")
 JUP = os.environ.get("JUP", "https://lite-api.jup.ag/tokens/v2/search?query=")
 DEX = os.environ.get("DEX", "https://api.dexscreener.com/latest/dex/tokens/")
-PAY_TO = os.environ.get("PAY_TO", "0x4D8719746878DADB2CFAc0517b23dcBd17C97aDb").lower()
+PAY_TO = os.environ.get("PAY_TO", "0xfC9b2aDFa0105CB6B3DA8E5EFA51191a2458C008").lower()
 USDC_BASE = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
 PRICE_USDC = float(os.environ.get("PRICE_USDC", "3"))
 TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
@@ -136,7 +136,7 @@ X402_VERSION = 2
 X402_FACILITATOR = os.environ.get("X402_FACILITATOR", "https://facilitator.payai.network").rstrip("/")
 X402_NETWORK = "eip155:8453"
 X402_ASSET = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
-X402_PAY_TO = "0x4D8719746878DADB2CFAc0517b23dcBd17C97aDb"
+X402_PAY_TO = "0xfC9b2aDFa0105CB6B3DA8E5EFA51191a2458C008"
 X402_AMOUNT = str(int(round(PRICE_USDC * 1_000_000)))
 X402_MAX_TIMEOUT = 300
 X402_USED = os.path.join(STATE_DIR, "x402_used.json")
@@ -185,7 +185,7 @@ def x402_challenge(base, mint, err="PAYMENT-SIGNATURE header required (x402)"):
         "x402Version": X402_VERSION,
         "error": err,
         "resource": {
-            "url": "%s/api/mint-risk?mint=%s" % (base, mint),
+            "url": ("%s/api/mint-risk?mint=%s" % (base, mint)) if mint else ("%s/api/mint-risk" % base),
             "description": "MintRisk: Solana token risk JSON (mint/freeze authority, Token-2022 extensions, top holders, liquidity, score 0-100)",
             "mimeType": "application/json",
             "serviceName": "MintRisk",
@@ -527,6 +527,10 @@ class H(BaseHTTPRequestHandler):
     def _handle(self, path, q):
         mint = (q.get("mint") or "").strip()
         if not BASE58.match(mint):
+            if path == "/api/mint-risk":
+                base0 = "https://" + self.headers.get("host", "localhost")
+                ch = x402_challenge(base0, "", "mint query parameter required: pass ?mint=<Solana token mint, base58>")
+                return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
             return self._json(400, {"error": "invalid mint address"})
         ip = (self.headers.get("cf-connecting-ip") or self.headers.get("x-forwarded-for") or self.client_address[0]).split(",")[0].strip()
         host = self.headers.get("host", "localhost")

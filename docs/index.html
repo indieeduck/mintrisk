@@ -32,7 +32,7 @@ Sign the EIP-3009 authorization and retry the same request with the base64 paylo
 curl -H "PAYMENT-SIGNATURE: &lt;base64 PaymentPayload&gt;" "https://mintrisk.tailb50df0.ts.net/api/mint-risk?mint=&lt;MINT&gt;"</pre>
 <p><b>Manual:</b></p>
 <ol>
-<li>Send <b>3 USDC</b> on <b>Base</b> to:<br><code>0x4D8719746878DADB2CFAc0517b23dcBd17C97aDb</code></li>
+<li>Send <b>3 USDC</b> on <b>Base</b> to:<br><code>0xfC9b2aDFa0105CB6B3DA8E5EFA51191a2458C008</code></li>
 <li>Call the paid endpoint with your tx hash:<br>
 <pre>curl "https://mintrisk.tailb50df0.ts.net/api/paid?mint=&lt;MINT&gt;&amp;tx=0x&lt;TXHASH&gt;"</pre></li>
 <li>One tx = one report. The server checks the on-chain receipt (3 USDC to the address above, status success) and burns the hash. No signup, no email.</li>
