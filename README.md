@@ -25,6 +25,15 @@ Landing page: https://indieeduck.github.io/mintrisk/
 **Manual:** send the USDC transfer, then
 `GET /api/paid?mint=<MINT>&tx=0x<txhash>` — the server verifies the USDC transfer receipt on-chain and burns the hash.
 
+
+## Cheaper endpoints (x402 only, no free tier, 0.01 USDC each)
+
+- `GET /api/risk?mint=<MINT>` — compact report: score, tier, flags, authorities, holder count, top-holders %, market.
+- `GET /api/holders?mint=<MINT>` — holder count, top-holder %, deployer holdings, flags, score.
+
+Both return `402` with a `PAYMENT-REQUIRED` header (`amount` `10000` atomic USDC) until paid via
+`PAYMENT-SIGNATURE`, same x402 v2 flow and facilitator as above. Listed in `/.well-known/x402`, `/openapi.json` and `/llms.txt`.
+
 Data: Solana public RPC, Jupiter lite API, DexScreener. Heuristic screen, not financial advice.
 
 Run locally: `python3 server.py` (stdlib only, port 8791). `./run.sh` restarts it and re-exposes it at the stable URL via Tailscale Funnel.
