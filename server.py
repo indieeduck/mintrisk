@@ -133,13 +133,15 @@ CACHE_LOCK = threading.Lock()
 # Spec: https://github.com/coinbase/x402/blob/main/specs/x402-specification-v2.md
 # Facilitator verifies + settles onchain; the server never holds a key.
 X402_VERSION = 2
-X402_FACILITATOR = os.environ.get("X402_FACILITATOR", "https://facilitator.radiustech.xyz").rstrip("/")
+X402_FACILITATOR = os.environ.get("X402_FACILITATOR", "https://facilitator.payai.network").rstrip("/")
 X402_NETWORK = "eip155:8453"
 X402_ASSET = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
 X402_PAY_TO = "0x4D8719746878DADB2CFAc0517b23dcBd17C97aDb"
 X402_AMOUNT = str(int(round(PRICE_USDC * 1_000_000)))
 X402_MAX_TIMEOUT = 300
 X402_USED = os.path.join(STATE_DIR, "x402_used.json")
+# Bazaar discovery declaration (generated with @x402/extensions declareDiscoveryExtension)
+X402_BAZAAR = {"bazaar":{"info":{"input":{"type":"http","queryParams":{"mint":"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"},"method":"GET"},"output":{"type":"json","example":{"mint":"DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263","symbol":"Bonk","risk_score":20,"risk_tier":"low","mint_authority":None,"freeze_authority":None,"flags":[],"liquidity_usd":205221.41}}},"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"input":{"type":"object","properties":{"type":{"type":"string","const":"http"},"method":{"type":"string","enum":["GET","HEAD","DELETE"]},"queryParams":{"type":"object","properties":{"mint":{"type":"string","pattern":"^[1-9A-HJ-NP-Za-km-z]{32,44}$"}},"required":["mint"]}},"required":["type","method"],"additionalProperties":False},"output":{"type":"object","properties":{"type":{"type":"string"},"example":{"type":"object"}},"required":["type"]}},"required":["input"]}}}
 
 def _x402_load():
     try:
@@ -190,6 +192,7 @@ def x402_challenge(base, mint, err="PAYMENT-SIGNATURE header required (x402)"):
             "tags": ["solana", "token-risk", "api"],
         },
         "accepts": [x402_req()],
+        "extensions": X402_BAZAAR,
     }
 
 def x402_post(path, body):

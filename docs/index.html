@@ -11,13 +11,13 @@ pre{padding:12px;overflow:auto;font-size:13px}code{padding:1px 5px}
 .small{font-size:13px;color:#8b95a7}
 </style></head><body>
 <h1>MintRisk</h1>
-<p class="small">Live API: <code>https://lcd-document-girls-tribunal.trycloudflare.com</code> (cloudflared tunnel — if it is down, run <code>./run.sh</code> to restart; code below).</p>
+<p class="small">Live API: <code>https://mintrisk.tailb50df0.ts.net</code> (stable host, Tailscale Funnel).</p>
 <p>One GET, one verdict on a Solana token: mint/freeze authorities, Token-2022 extensions, holder count, top holders with tags, liquidity, and a risk score 0-100. Built for traders and AI agents that need a decision in a single call.</p>
 <p><span class="badge">no account</span><span class="badge">no KYC</span><span class="badge">USDC on Base</span><span class="badge">3 USDC / report</span></p>
 
 <div class="card">
 <h2>Try it free</h2>
-<pre>curl "https://lcd-document-girls-tribunal.trycloudflare.com/api/mint-risk?mint=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"</pre>
+<pre>curl "https://mintrisk.tailb50df0.ts.net/api/mint-risk?mint=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"</pre>
 <p class="small">2 free calls per 10 min per IP, 10 per day. Same full JSON as paid.</p>
 </div>
 
@@ -28,13 +28,13 @@ pre{padding:12px;overflow:auto;font-size:13px}code{padding:1px 5px}
 Sign the EIP-3009 authorization and retry the same request with the base64 payload in
 <code>PAYMENT-SIGNATURE</code>. The server verifies and settles through Radius facilitator and returns the report with a
 <code>PAYMENT-RESPONSE</code> header (tx hash). No API key, no signup. Any x402 v2 client works.</p>
-<pre>curl "https://lcd-document-girls-tribunal.trycloudflare.com/api/mint-risk?mint=&lt;MINT&gt;"   # -> 402 + PAYMENT-REQUIRED
-curl -H "PAYMENT-SIGNATURE: &lt;base64 PaymentPayload&gt;" "https://lcd-document-girls-tribunal.trycloudflare.com/api/mint-risk?mint=&lt;MINT&gt;"</pre>
+<pre>curl "https://mintrisk.tailb50df0.ts.net/api/mint-risk?mint=&lt;MINT&gt;"   # -> 402 + PAYMENT-REQUIRED
+curl -H "PAYMENT-SIGNATURE: &lt;base64 PaymentPayload&gt;" "https://mintrisk.tailb50df0.ts.net/api/mint-risk?mint=&lt;MINT&gt;"</pre>
 <p><b>Manual:</b></p>
 <ol>
 <li>Send <b>3 USDC</b> on <b>Base</b> to:<br><code>0x4D8719746878DADB2CFAc0517b23dcBd17C97aDb</code></li>
 <li>Call the paid endpoint with your tx hash:<br>
-<pre>curl "https://lcd-document-girls-tribunal.trycloudflare.com/api/paid?mint=&lt;MINT&gt;&amp;tx=0x&lt;TXHASH&gt;"</pre></li>
+<pre>curl "https://mintrisk.tailb50df0.ts.net/api/paid?mint=&lt;MINT&gt;&amp;tx=0x&lt;TXHASH&gt;"</pre></li>
 <li>One tx = one report. The server checks the on-chain receipt (3 USDC to the address above, status success) and burns the hash. No signup, no email.</li>
 </ol>
 <p class="small">Bulk / subscription / other chain? Say hi in the thread where you found this page.</p>

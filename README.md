@@ -14,13 +14,17 @@ Paid: 3 USDC on Base, two ways:
 **x402 v2 (for AI agents, automatic):** call the endpoint without payment → `402` with `PAYMENT-REQUIRED`
 (base64 JSON: `eip155:8453`, USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`, `amount` `3000000`, `payTo` our wallet).
 Retry the same URL with `PAYMENT-SIGNATURE: <base64 PaymentPayload>` (EIP-3009 authorization signed by the buyer).
-We verify + settle via Radius facilitator (`https://facilitator.radiustech.xyz`) and return the report with a
+We verify + settle via the PayAI facilitator (`https://facilitator.payai.network`) and return the report with a
 `PAYMENT-RESPONSE` header containing the settlement tx. No API key, no signup, any x402 v2 client works.
-Facilitator can be overridden with `X402_FACILITATOR`.
+Facilitator can be overridden with `X402_FACILITATOR` (Radius `https://facilitator.radiustech.xyz` also works, no fee).
+The 402 response carries a `bazaar` discovery extension so x402 Bazaar directories can index the endpoint.
+
+Live endpoint (stable, Tailscale Funnel): `https://mintrisk.tailb50df0.ts.net`
+Landing page: https://indieeduck.github.io/mintrisk/
 
 **Manual:** send the USDC transfer, then
 `GET /api/paid?mint=<MINT>&tx=0x<txhash>` — the server verifies the USDC transfer receipt on-chain and burns the hash.
 
 Data: Solana public RPC, Jupiter lite API, DexScreener. Heuristic screen, not financial advice.
 
-Run locally: `python3 server.py` (stdlib only, port 8791).
+Run locally: `python3 server.py` (stdlib only, port 8791). `./run.sh` restarts it and re-exposes it at the stable URL via Tailscale Funnel.

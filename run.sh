@@ -1,12 +1,15 @@
 #!/bin/bash
-# Start/restart MintRisk API on :8791 with a public cloudflared quick tunnel.
+# Start/restart MintRisk API on :8791 behind Tailscale Funnel (stable public URL).
 cd "$(dirname "$0")" || exit 1
 pkill -f "python3 server.py" 2>/dev/null; sleep 1
 nohup python3 server.py >> server.log 2>&1 &
 sleep 2
-if ! pgrep -f "cloudflared tunnel --url http://127.0.0.1:8791" >/dev/null; then
-  nohup /home/ubuntu/.local/bin/cloudflared tunnel --url http://127.0.0.1:8791 --no-autoupdate > /tmp/cf-mintrisk.log 2>&1 &
-  sleep 12
+if ! sudo -n tailscale funnel status 2>/dev/null | grep -q "proxy http://127.0.0.1:8791"; then
+  sudo -n tailscale funnel --bg 8791 >/dev/null 2>&1
+  sleep 3
 fi
-grep -o "https://[a-z0-9-]*\.trycloudflare\.com" /tmp/cf-mintrisk.log | head -1 | tee tunnel_url.txt
-curl -s -m 20 "http://127.0.0.1:8791/healthz"
+URL=$(sudo -n tailscale status --json 2>/dev/null | python3 -c "import sys,json; print('https://'+json.load(sys.stdin)['Self']['DNSName'].rstrip('.'))" 2>/dev/null)
+[ -z "$URL" ] && URL="https://mintrisk.tailb50df0.ts.net"
+echo "$URL" > stable_url.txt
+echo "$URL"
+curl -s -m 25 "http://127.0.0.1:8791/healthz"
