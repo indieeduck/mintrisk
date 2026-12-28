@@ -1,0 +1,105 @@
+{
+ "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+ "token": {
+  "name": "Bonk",
+  "symbol": "Bonk",
+  "decimals": 5,
+  "program": "spl-token",
+  "created_at": "2024-06-07T10:26:40.709Z",
+  "tags": [
+   "moonshot-verified",
+   "strict",
+   "verified",
+   "meme",
+   "birdeye-trending",
+   "community"
+  ],
+  "is_verified": true
+ },
+ "supply_raw": "8799416471515758967",
+ "supply_ui": 87994164715157.6,
+ "mint_authority": null,
+ "freeze_authority": null,
+ "extensions": [],
+ "holder_count": 1019066,
+ "top_holders_pct": 30.330354062435767,
+ "dev": {
+  "address": "9AhKqLR67hwapvG8SA2JFXaCshXc9nALJjpKaHZrsbkw",
+  "balance_pct": 1.6601330957896619e-07,
+  "mints": 10
+ },
+ "market": {
+  "price_usd": 1.868428516237728e-06,
+  "liquidity_usd": 5481417.202213337,
+  "fdv_usd": 164410806.61632013,
+  "mcap_usd": 164410806.6163201,
+  "circ_supply": 87994164715157.58,
+  "organic_score": 87.45059355309368,
+  "organic_label": "high"
+ },
+ "dex_pairs": [
+  {
+   "dex": "orca",
+   "pair": "5zpyutJu9ee6jFymDGoK7F6S5Kczqtc9FomP3ueKuyA9",
+   "quote": "SOL",
+   "liquidity_usd": 204838.77,
+   "volume_24h_usd": 495240.77,
+   "price_usd": "0.000001868",
+   "price_change_24h_pct": -3.52
+  },
+  {
+   "dex": "meteora",
+   "pair": "31p1hptjhFo6ZD8oBqkfutNXQKGGPyi7YcEAfsyKW777",
+   "quote": "USDC",
+   "liquidity_usd": 146917.58,
+   "volume_24h_usd": 56745.92,
+   "price_usd": "0.000001870",
+   "price_change_24h_pct": -3.85
+  },
+  {
+   "dex": "orca",
+   "pair": "BqnpCdDLPV2pFdAaLnVidmn3G93RP2p5oRdGEY2sJGez",
+   "quote": "SOL",
+   "liquidity_usd": 78663.03,
+   "volume_24h_usd": 174.5,
+   "price_usd": "0.000001851",
+   "price_change_24h_pct": -4.66
+  },
+  {
+   "dex": "orca",
+   "pair": "3ne4mWqdYuNiYrYZC9TrA3FcfuFdErghH97vNPbjicr1",
+   "quote": "SOL",
+   "liquidity_usd": 45403.59,
+   "volume_24h_usd": 1465.84,
+   "price_usd": "0.000001868",
+   "price_change_24h_pct": -3.65
+  },
+  {
+   "dex": "orca",
+   "pair": "8QaXeHBrShJTdtN1rWCccBxpSVvKksQ2PCu5nufb2zbk",
+   "quote": "USDC",
+   "liquidity_usd": 29757.77,
+   "volume_24h_usd": 838.32,
+   "price_usd": "0.000001865",
+   "price_change_24h_pct": -3.96
+  }
+ ],
+ "flags": [
+  {
+   "code": "DEV_MULTIPLE_MINTS",
+   "severity": "medium",
+   "detail": "deployer has minted 10 tokens"
+  }
+ ],
+ "notes": [],
+ "risk_score": 10,
+ "risk_tier": "low",
+ "data_completeness": "full",
+ "disclaimer": "Heuristic automated screen from public data. Not financial advice, not a guarantee. Verify before trading.",
+ "generated_at": "2026-12-28T06:38:07Z",
+ "free_call": {
+  "per_window": 2,
+  "window_sec": 600,
+  "daily": 10
+ }
+}

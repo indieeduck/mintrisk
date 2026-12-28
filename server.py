@@ -1,0 +1,442 @@
+#!/usr/bin/env python3
+"""MintRisk API — Solana token due-diligence JSON, pay-per-report in USDC on Base.
+
+Stdlib only. Data: public Solana RPC (mint account), GoPlus token security (free,
+no key), DexScreener (free, no key).
+Payment: no account, no KYC. A paid call carries the Base tx hash that paid
+3 USDC to the agent wallet; the server verifies the receipt on-chain and burns it.
+"""
+import json, os, re, sys, time, threading, urllib.request, urllib.error, urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+PORT = int(os.environ.get("PORT", "8791"))
+SOL_RPC = os.environ.get("SOL_RPC", "https://api.mainnet-beta.solana.com")
+BASE_RPC = os.environ.get("BASE_RPC", "https://mainnet.base.org")
+JUP = os.environ.get("JUP", "https://lite-api.jup.ag/tokens/v2/search?query=")
+DEX = os.environ.get("DEX", "https://api.dexscreener.com/latest/dex/tokens/")
+PAY_TO = os.environ.get("PAY_TO", "0x4D8719746878DADB2CFAc0517b23dcBd17C97aDb").lower()
+USDC_BASE = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
+PRICE_USDC = float(os.environ.get("PRICE_USDC", "3"))
+TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+TOKEN_PROGRAMS = {
+    "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA": "spl-token",
+    "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb": "token-2022",
+}
+RISKY_EXT = {"transferHook", "permanentDelegate", "defaultAccountState", "transferFeeConfig",
+             "nonTransferable", "pausable", "confidentialTransferMint"}
+BASE58 = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{32,44}$")
+TXHASH = re.compile(r"^0x[0-9a-fA-F]{64}$")
+STATE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "state")
+USED_TX = os.path.join(STATE_DIR, "used_tx.json")
+CONC = threading.BoundedSemaphore(4)
+RATE = {}
+RATE_LOCK = threading.Lock()
+FREE_PER_WINDOW = 2
+FREE_WINDOW = 600
+FREE_DAILY = 10
+
+def rpc(url, method, params, timeout=25, tries=3):
+    last = None
+    for i in range(tries):
+        try:
+            body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
+            req = urllib.request.Request(url, data=body, headers={"content-type": "application/json",
+                                                                  "user-agent": "mintrisk/1.0"})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                out = json.loads(r.read().decode())
+            if "error" in out:
+                msg = str(out["error"].get("message", out["error"]))
+                if "429" in msg or "Too many" in msg:
+                    last = RuntimeError(f"rpc {method}: rate limited")
+                    time.sleep(2 + 3 * i)
+                    continue
+                raise RuntimeError(f"rpc {method}: {msg}")
+            return out.get("result")
+        except urllib.error.HTTPError as e:
+            last = RuntimeError(f"rpc {method}: HTTP {e.code}")
+            if e.code in (429, 503):
+                time.sleep(2 + 3 * i)
+                continue
+            raise last
+        except Exception as e:
+            last = RuntimeError(f"rpc {method}: {e}")
+            time.sleep(1 + 2 * i)
+    raise last
+
+def get_json(url, timeout=20):
+    req = urllib.request.Request(url, headers={"user-agent": "mintrisk/1.0", "accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode())
+
+def load_used():
+    try:
+        with open(USED_TX) as f:
+            return set(json.load(f))
+    except Exception:
+        return set()
+
+_used = load_used()
+_used_lock = threading.Lock()
+
+def burn(tx):
+    with _used_lock:
+        if tx in _used:
+            return False
+        _used.add(tx)
+        os.makedirs(STATE_DIR, exist_ok=True)
+        tmp = USED_TX + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(sorted(_used), f)
+        os.replace(tmp, USED_TX)
+        return True
+
+def rate_check(ip):
+    now = time.time()
+    with RATE_LOCK:
+        stamps = [t for t in RATE.get(ip, []) if now - t < 86400]
+        if len(stamps) >= FREE_DAILY:
+            return False, "free daily limit reached (10/day). use the paid endpoint."
+        recent = [t for t in stamps if now - t < FREE_WINDOW]
+        if len(recent) >= FREE_PER_WINDOW:
+            return False, f"slow down: {FREE_PER_WINDOW} free calls per {FREE_WINDOW // 60} min."
+        stamps.append(now)
+        RATE[ip] = stamps
+    return True, ""
+
+def verify_payment(tx):
+    """Return (ok, message, amount_usdc). Checks Base USDC transfer to PAY_TO."""
+    rc = rpc(BASE_RPC, "eth_getTransactionReceipt", [tx])
+    if not rc:
+        return False, "tx not found/confirmed on Base yet", 0.0
+    if rc.get("status") != "0x1":
+        return False, "tx reverted on Base", 0.0
+    paid = 0.0
+    for lg in rc.get("logs", []):
+        if (lg.get("address", "").lower() == USDC_BASE
+                and (lg.get("topics") or [""])[0].lower() == TRANSFER_TOPIC
+                and len(lg.get("topics", [])) >= 3
+                and "0x" + lg["topics"][2][-40:].lower() == PAY_TO):
+            try:
+                paid += int(lg.get("data", "0x0"), 16) / 1e6
+            except ValueError:
+                pass
+    if paid < PRICE_USDC:
+        return False, f"payment {paid:.6f} USDC < price {PRICE_USDC} USDC", paid
+    return True, "", paid
+
+WSOL = "So11111111111111111111111111111111111111112"
+CACHE = {}
+CACHE_TTL = 180
+CACHE_LOCK = threading.Lock()
+
+def analyze(mint):
+    with CACHE_LOCK:
+        hit = CACHE.get(mint)
+        if hit and time.time() - hit[0] < CACHE_TTL:
+            r = dict(hit[1]); r["generated_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+            r["cached"] = True
+            return r, None
+    acc = rpc(SOL_RPC, "getAccountInfo", [mint, {"encoding": "jsonParsed"}])
+    if not acc or not acc.get("value"):
+        return None, "mint account not found"
+    val = acc["value"]
+    prog = TOKEN_PROGRAMS.get(val.get("owner", ""))
+    if not prog:
+        return None, "address is not an SPL token mint"
+    info = (val.get("data") or {}).get("parsed", {}).get("info", {})
+    supply_raw = int(info.get("supply") or 0)
+    decimals = int(info.get("decimals") or 0)
+    supply = supply_raw / (10 ** decimals) if decimals else supply_raw
+    mint_auth = info.get("mintAuthority")
+    freeze_auth = info.get("freezeAuthority")
+    exts = info.get("extensions") or []
+    ext_names = [e.get("extension") for e in exts if isinstance(e, dict)]
+    risk_ext = [e for e in ext_names if e in RISKY_EXT]
+
+    flags, score, notes, completeness = [], 0, [], "full"
+    if mint_auth:
+        score += 30
+        flags.append({"code": "MINT_AUTHORITY_ACTIVE", "severity": "high",
+                      "detail": f"mint authority {mint_auth} can create new supply"})
+    if freeze_auth:
+        score += 20
+        flags.append({"code": "FREEZE_AUTHORITY_ACTIVE", "severity": "high",
+                      "detail": f"freeze authority {freeze_auth} can freeze holder accounts"})
+    if risk_ext:
+        score += min(30, 12 * len(risk_ext))
+        flags.append({"code": "TOKEN2022_EXTENSIONS", "severity": "high",
+                      "detail": "extensions present: " + ", ".join(risk_ext)})
+    if supply_raw == 0 and mint != WSOL:
+        score += 40
+        flags.append({"code": "ZERO_SUPPLY", "severity": "high",
+                      "detail": "mint account supply is 0 (can still be minted if an authority exists)"})
+
+    # Jupiter: holders, audit, market
+    jup, jerr = {}, None
+    try:
+        arr = get_json(JUP + urllib.parse.quote(mint))
+        cands = arr if isinstance(arr, list) else []
+        for c in cands:
+            if (c.get("id") or "") == mint:
+                jup = c
+                break
+        if not jup and cands:
+            jup = cands[0]
+    except Exception as e:
+        jerr = str(e)
+    audit = jup.get("audit") or {}
+    holder_count = jup.get("holderCount")
+    top_pct = audit.get("topHoldersPercentage")
+    dev_pct = audit.get("devBalancePercentage")
+    dev_mints = audit.get("devMints")
+    liquidity = jup.get("liquidity")
+    organic = jup.get("organicScore")
+    organic_label = jup.get("organicScoreLabel")
+
+    if jerr or not jup:
+        completeness = "partial"
+        score += 10
+        flags.append({"code": "DATA_INCOMPLETE", "severity": "medium",
+                      "detail": "holder/liquidity data unavailable from Jupiter" + (": " + jerr if jerr else "")})
+    else:
+        if top_pct is not None:
+            if top_pct >= 80:
+                score += 25
+                flags.append({"code": "TOP_HOLDERS_DOMINANT", "severity": "high",
+                              "detail": f"top holders control {top_pct:.2f}% of supply"})
+            elif top_pct >= 60:
+                score += 15
+                flags.append({"code": "TOP_HOLDERS_CONCENTRATED", "severity": "medium",
+                              "detail": f"top holders control {top_pct:.2f}% of supply"})
+            elif top_pct >= 40:
+                score += 8
+                flags.append({"code": "TOP_HOLDERS_LARGE", "severity": "low",
+                              "detail": f"top holders control {top_pct:.2f}% of supply"})
+        if dev_pct is not None:
+            if dev_pct >= 10:
+                score += 20
+                flags.append({"code": "DEV_HOLDS_LARGE", "severity": "high",
+                              "detail": f"deployer wallet holds {dev_pct:.2f}% of supply"})
+            elif dev_pct >= 3:
+                score += 10
+                flags.append({"code": "DEV_HOLDS", "severity": "medium",
+                              "detail": f"deployer wallet holds {dev_pct:.2f}% of supply"})
+        if dev_mints and dev_mints > 1:
+            score += 10
+            flags.append({"code": "DEV_MULTIPLE_MINTS", "severity": "medium",
+                          "detail": f"deployer has minted {dev_mints} tokens"})
+        if organic_label == "low":
+            score += 10
+            flags.append({"code": "LOW_ORGANIC_SCORE", "severity": "medium",
+                          "detail": f"organic activity score {organic}"})
+        elif organic_label == "medium":
+            score += 5
+        if holder_count is not None and holder_count < 100:
+            score += 15
+            flags.append({"code": "FEW_HOLDERS", "severity": "medium", "detail": f"only {holder_count} holders"})
+        if liquidity is not None:
+            if liquidity < 5000:
+                score += 20
+                flags.append({"code": "THIN_LIQUIDITY", "severity": "high",
+                              "detail": f"liquidity ${liquidity:,.0f}"})
+            elif liquidity < 20000:
+                score += 10
+                flags.append({"code": "LOW_LIQUIDITY", "severity": "medium",
+                              "detail": f"liquidity ${liquidity:,.0f}"})
+        if jup.get("isVerified") is False:
+            notes.append("token is not verified by Jupiter")
+
+    # DexScreener: pairs context
+    pairs = []
+    try:
+        d = get_json(DEX + urllib.parse.quote(mint))
+        ps = d.get("pairs") or []
+        ps.sort(key=lambda p: float((p.get("liquidity") or {}).get("usd") or 0), reverse=True)
+        pairs = [{"dex": p.get("dexId"), "pair": p.get("pairAddress"),
+                  "quote": (p.get("quoteToken") or {}).get("symbol"),
+                  "liquidity_usd": (p.get("liquidity") or {}).get("usd"),
+                  "volume_24h_usd": (p.get("volume") or {}).get("h24"),
+                  "price_usd": p.get("priceUsd"),
+                  "price_change_24h_pct": (p.get("priceChange") or {}).get("h24")} for p in ps[:5]]
+    except Exception:
+        notes.append("dexscreener pairs unavailable")
+
+    mature = bool(jup.get("isVerified")) and (liquidity or 0) >= 1_000_000 and (holder_count or 0) >= 5000
+    if mature and (mint_auth or freeze_auth):
+        if mint_auth:
+            score -= 30
+        if freeze_auth:
+            score -= 20
+        for f in flags:
+            if f["code"] in ("MINT_AUTHORITY_ACTIVE", "FREEZE_AUTHORITY_ACTIVE"):
+                f["severity"] = "info"
+                f["note"] = "mature verified token: authority is held by the issuer (centralization, not a rug pattern)"
+        if mint_auth and freeze_auth:
+            flags.append({"code": "CENTRALIZED_AUTHORITY", "severity": "info",
+                          "detail": "issuer can mint and freeze (stablecoin/RWA pattern)"})
+        notes.append("mature verified token: authority flags scored as centralization risk, not rug risk")
+
+    score = max(0, min(100, score))
+    if completeness == "partial":
+        tier = "unrated"
+    else:
+        tier = "low" if score <= 20 else "moderate" if score <= 45 else "high" if score <= 70 else "extreme"
+    rep = {
+        "mint": mint, "token": {"name": jup.get("name"), "symbol": jup.get("symbol"),
+                                "decimals": decimals, "program": prog,
+                                "created_at": jup.get("createdAt"), "tags": jup.get("tags"),
+                                "is_verified": jup.get("isVerified")},
+        "supply_raw": str(supply_raw), "supply_ui": supply,
+        "mint_authority": mint_auth, "freeze_authority": freeze_auth, "extensions": ext_names,
+        "holder_count": holder_count, "top_holders_pct": top_pct,
+        "dev": {"address": jup.get("dev"), "balance_pct": dev_pct, "mints": dev_mints},
+        "market": {"price_usd": jup.get("usdPrice"), "liquidity_usd": liquidity,
+                   "fdv_usd": jup.get("fdv"), "mcap_usd": jup.get("mcap"),
+                   "circ_supply": jup.get("circSupply"), "organic_score": organic,
+                   "organic_label": organic_label},
+        "dex_pairs": pairs, "flags": flags, "notes": notes,
+        "risk_score": score, "risk_tier": tier, "data_completeness": completeness,
+        "disclaimer": "Heuristic automated screen from public data. Not financial advice, not a guarantee. Verify before trading.",
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    with CACHE_LOCK:
+        CACHE[mint] = (time.time(), dict(rep))
+    return rep, None
+
+PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MintRisk — Solana token risk JSON, pay per call in USDC</title>
+<style>
+body{background:#0b0d12;color:#e6e9ef;font:16px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;padding:32px 20px;max-width:820px;margin:auto}
+h1{font-size:26px;margin:0 0 6px}h2{font-size:17px;margin:26px 0 8px;color:#9fb3ff}
+p,li{color:#c3c9d6}a{color:#7ee0c0}code,pre{background:#141821;border:1px solid #222a38;border-radius:8px}
+pre{padding:12px;overflow:auto;font-size:13px}code{padding:1px 5px}
+.badge{display:inline-block;background:#16281f;color:#7ee0c0;border:1px solid #234d38;border-radius:99px;padding:2px 10px;font-size:12px;margin-right:6px}
+.card{background:#10141c;border:1px solid #1e2635;border-radius:12px;padding:16px 18px;margin:14px 0}
+.small{font-size:13px;color:#8b95a7}
+</style></head><body>
+<h1>MintRisk</h1>
+<p>One GET, one verdict on a Solana token: mint/freeze authorities, Token-2022 extensions, holder count, top holders with tags, liquidity, and a risk score 0-100. Built for traders and AI agents that need a decision in a single call.</p>
+<p><span class="badge">no account</span><span class="badge">no KYC</span><span class="badge">USDC on Base</span><span class="badge">3 USDC / report</span></p>
+
+<div class="card">
+<h2>Try it free</h2>
+<pre>curl "https://__HOST__/api/mint-risk?mint=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"</pre>
+<p class="small">2 free calls per 10 min per IP, 10 per day. Same full JSON as paid.</p>
+</div>
+
+<div class="card">
+<h2>Pay per report (3 USDC on Base)</h2>
+<ol>
+<li>Send <b>3 USDC</b> on <b>Base</b> to:<br><code>__PAY_TO__</code></li>
+<li>Call the paid endpoint with your tx hash:<br>
+<pre>curl "https://__HOST__/api/paid?mint=&lt;MINT&gt;&amp;tx=0x&lt;TXHASH&gt;"</pre></li>
+<li>One tx = one report. The server checks the on-chain receipt (3 USDC to the address above, status success) and burns the hash. No signup, no email.</li>
+</ol>
+<p class="small">Bulk / subscription / other chain? Say hi in the thread where you found this page.</p>
+</div>
+
+<h2>What you get</h2>
+<pre>{
+  "mint": "...", "program": "spl-token", "supply_ui": 123456.0,
+  "mint_authority": null, "freeze_authority": null,
+  "holder_count": 1015310,
+  "top_holders": [{"account": "...", "pct_of_supply": 0.1062, "tag": "", "is_locked": false}],
+  "market": {"pairs_found": 10, "liquidity_usd": 205221.41, "fdv_usd": 1.9e8, "volume_24h_usd": 595744.39},
+  "flags": [{"code": "FREEZE_AUTHORITY_ACTIVE", "severity": "high", "detail": "..."}],
+  "risk_score": 20, "risk_tier": "low",
+  "generated_at": "2026-12-28T07:00:00Z"
+}</pre>
+
+<h2>Tiếng Việt</h2>
+<p>API trả JSON rủi ro token Solana trong một request: quyền mint/freeze, tập trung ví, top holder kèm tag, thanh khoản, điểm rủi ro 0-100. Gọi thử miễn phí 10 lần/ngày. Trả 3 USDC trên Base, tx hash chính là vé — không tài khoản, không KYC.</p>
+<p class="small">Screen tự động theo heuristic, không phải lời khuyên đầu tư. Nguồn: Solana RPC công khai, GoPlus, DexScreener.</p>
+</body></html>
+"""
+
+class H(BaseHTTPRequestHandler):
+    server_version = "MintRisk/1.0"
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, fmt, *a):
+        sys.stdout.write("%s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), fmt % a))
+        sys.stdout.flush()
+
+    def _send(self, code, body, ctype="application/json", extra=None):
+        raw = body.encode() if isinstance(body, str) else body
+        self.send_response(code)
+        self.send_header("content-type", ctype)
+        self.send_header("content-length", str(len(raw)))
+        self.send_header("cache-control", "no-store")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _json(self, code, obj):
+        self._send(code, json.dumps(obj, indent=1))
+
+    def do_GET(self):
+        path, _, qs = self.path.partition("?")
+        q = {}
+        for part in qs.split("&"):
+            if "=" in part:
+                k, v = part.split("=", 1)
+                q[k] = urllib.parse.unquote(v)
+        if path in ("/", "/index.html"):
+            return self._send(200, PAGE.replace("__HOST__", self.headers.get("host", "localhost")).replace("__PAY_TO__", PAY_TO),
+                              "text/html; charset=utf-8")
+        if path == "/healthz":
+            return self._json(200, {"ok": True, "price_usdc": PRICE_USDC, "pay_to": PAY_TO})
+        if path in ("/api/mint-risk", "/api/paid"):
+            return self._handle(path, q)
+        self._json(404, {"error": "not found", "endpoints": ["/api/mint-risk", "/api/paid", "/healthz"]})
+
+    def _handle(self, path, q):
+        mint = (q.get("mint") or "").strip()
+        if not BASE58.match(mint):
+            return self._json(400, {"error": "invalid mint address"})
+        ip = (self.headers.get("cf-connecting-ip") or self.headers.get("x-forwarded-for") or self.client_address[0]).split(",")[0].strip()
+        paid_tx = None
+        if path == "/api/paid":
+            tx = (q.get("tx") or "").strip()
+            if not TXHASH.match(tx):
+                return self._json(400, {"error": "missing or invalid tx hash (Base tx that paid %s USDC)" % PRICE_USDC})
+            if tx.lower() in _used:
+                return self._json(409, {"error": "this tx hash was already used for another report"})
+            try:
+                ok, msg, amount = verify_payment(tx)
+            except Exception as e:
+                return self._json(502, {"error": "payment verification unavailable", "detail": str(e)})
+            if not ok:
+                return self._json(402, {"error": msg, "price_usdc": PRICE_USDC, "pay_to": PAY_TO, "chain": "base"})
+            paid_tx = tx
+        else:
+            ok, msg = rate_check(ip)
+            if not ok:
+                return self._json(429, {"error": msg, "paid_endpoint": "/api/paid?mint=...&tx=0x..."})
+        if not CONC.acquire(blocking=False):
+            return self._json(503, {"error": "busy, retry in a few seconds"})
+        try:
+            rep, err = analyze(mint)
+            if err:
+                return self._json(400 if ("not a" in err or "not found" in err) else 502, {"error": err})
+            if paid_tx and not burn(paid_tx):
+                return self._json(409, {"error": "tx hash already used"})
+            if paid_tx:
+                rep["payment"] = {"tx": paid_tx, "paid_usdc": PRICE_USDC, "chain": "base"}
+            else:
+                rep["free_call"] = {"per_window": FREE_PER_WINDOW, "window_sec": FREE_WINDOW, "daily": FREE_DAILY}
+            return self._json(200, rep)
+        except RuntimeError as e:
+            return self._json(502, {"error": str(e)})
+        except Exception as e:
+            return self._json(500, {"error": "internal error", "detail": str(e)})
+        finally:
+            CONC.release()
+
+if __name__ == "__main__":
+    srv = ThreadingHTTPServer(("0.0.0.0", PORT), H)
+    sys.stdout.write("mintrisk listening on :%d\n" % PORT)
+    sys.stdout.flush()
+    srv.serve_forever()

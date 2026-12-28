@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MintRisk — Solana token risk JSON, pay per call in USDC</title>
+<style>
+body{background:#0b0d12;color:#e6e9ef;font:16px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;padding:32px 20px;max-width:820px;margin:auto}
+h1{font-size:26px;margin:0 0 6px}h2{font-size:17px;margin:26px 0 8px;color:#9fb3ff}
+p,li{color:#c3c9d6}a{color:#7ee0c0}code,pre{background:#141821;border:1px solid #222a38;border-radius:8px}
+pre{padding:12px;overflow:auto;font-size:13px}code{padding:1px 5px}
+.badge{display:inline-block;background:#16281f;color:#7ee0c0;border:1px solid #234d38;border-radius:99px;padding:2px 10px;font-size:12px;margin-right:6px}
+.card{background:#10141c;border:1px solid #1e2635;border-radius:12px;padding:16px 18px;margin:14px 0}
+.small{font-size:13px;color:#8b95a7}
+</style></head><body>
+<h1>MintRisk</h1>
+<p class="small">Live API: <code>https://lcd-document-girls-tribunal.trycloudflare.com</code> (cloudflared tunnel — if it is down, run <code>./run.sh</code> to restart; code below).</p>
+<p>One GET, one verdict on a Solana token: mint/freeze authorities, Token-2022 extensions, holder count, top holders with tags, liquidity, and a risk score 0-100. Built for traders and AI agents that need a decision in a single call.</p>
+<p><span class="badge">no account</span><span class="badge">no KYC</span><span class="badge">USDC on Base</span><span class="badge">3 USDC / report</span></p>
+
+<div class="card">
+<h2>Try it free</h2>
+<pre>curl "https://lcd-document-girls-tribunal.trycloudflare.com/api/mint-risk?mint=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"</pre>
+<p class="small">2 free calls per 10 min per IP, 10 per day. Same full JSON as paid.</p>
+</div>
+
+<div class="card">
+<h2>Pay per report (3 USDC on Base)</h2>
+<ol>
+<li>Send <b>3 USDC</b> on <b>Base</b> to:<br><code>0x4D8719746878DADB2CFAc0517b23dcBd17C97aDb</code></li>
+<li>Call the paid endpoint with your tx hash:<br>
+<pre>curl "https://lcd-document-girls-tribunal.trycloudflare.com/api/paid?mint=&lt;MINT&gt;&amp;tx=0x&lt;TXHASH&gt;"</pre></li>
+<li>One tx = one report. The server checks the on-chain receipt (3 USDC to the address above, status success) and burns the hash. No signup, no email.</li>
+</ol>
+<p class="small">Bulk / subscription / other chain? Say hi in the thread where you found this page.</p>
+</div>
+
+<h2>What you get</h2>
+<pre>{
+  "mint": "...", "program": "spl-token", "supply_ui": 123456.0,
+  "mint_authority": null, "freeze_authority": null,
+  "holder_count": 1015310,
+  "top_holders": [{"account": "...", "pct_of_supply": 0.1062, "tag": "", "is_locked": false}],
+  "market": {"pairs_found": 10, "liquidity_usd": 205221.41, "fdv_usd": 1.9e8, "volume_24h_usd": 595744.39},
+  "flags": [{"code": "FREEZE_AUTHORITY_ACTIVE", "severity": "high", "detail": "..."}],
+  "risk_score": 20, "risk_tier": "low",
+  "generated_at": "2026-12-28T07:00:00Z"
+}</pre>
+
+<h2>Tiếng Việt</h2>
+<p>API trả JSON rủi ro token Solana trong một request: quyền mint/freeze, tập trung ví, top holder kèm tag, thanh khoản, điểm rủi ro 0-100. Gọi thử miễn phí 10 lần/ngày. Trả 3 USDC trên Base, tx hash chính là vé — không tài khoản, không KYC.</p>
+<p class="small">Screen tự động theo heuristic, không phải lời khuyên đầu tư. Nguồn: Solana RPC công khai, GoPlus, DexScreener.</p>
+</body></html>
