@@ -16,6 +16,8 @@ JUP = os.environ.get("JUP", "https://lite-api.jup.ag/tokens/v2/search?query=")
 DEX = os.environ.get("DEX", "https://api.dexscreener.com/latest/dex/tokens/")
 PAY_TO = os.environ.get("PAY_TO", "0xfC9b2aDFa0105CB6B3DA8E5EFA51191a2458C008").lower()
 USDC_BASE = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
+FAVICON_PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGPg5hUiCTGMahjVMHw1AABP0CoBDy6/NAAAAABJRU5ErkJggg==")
+FAVICON = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0b0d12"/><text x="32" y="44" font-family="monospace" font-size="34" font-weight="700" fill="#7ee0c0" text-anchor="middle">M</text></svg>"""
 PRICE_USDC = float(os.environ.get("PRICE_USDC", "3"))
 TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 TOKEN_PROGRAMS = {
@@ -424,7 +426,7 @@ def analyze(mint):
         CACHE[mint] = (time.time(), dict(rep))
     return rep, None
 
-PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+PAGE = """<!doctype html><html lang="en"><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MintRisk — Solana token risk JSON, pay per call in USDC</title>
 <style>
@@ -483,6 +485,36 @@ curl -H "PAYMENT-SIGNATURE: &lt;base64 PaymentPayload&gt;" "https://__HOST__/api
 </body></html>
 """
 
+def openapi_doc(base):
+    return {
+        "openapi": "3.1.0",
+        "info": {"title": "MintRisk", "version": "1.0.0",
+                 "contact": {"email": "inviduck@proton.me", "url": base},
+                 "x-guidance": "GET /api/mint-risk?mint=<base58 mint>. Call without payment first: 2 free calls per 10 min per IP, 10/day. After the free tier you get HTTP 402 with a PAYMENT-REQUIRED header (x402 v2, Base, 3 USDC). Sign an EIP-3009 USDC authorization, retry with PAYMENT-SIGNATURE base64 JSON, get the full risk JSON. Docs: /openapi.json and /.well-known/x402.",
+                 "description": "Solana token risk report in one HTTP GET: mint/freeze authorities, Token-2022 extensions, holders, liquidity, risk score 0-100. Free tier, then x402 USDC on Base."},
+        "servers": [{"url": base}],
+        "x-discovery": {"ownershipProofs": [PAY_TO]},
+        "paths": {
+            "/api/mint-risk": {
+                "get": {
+                    "operationId": "mintRisk",
+                    "summary": "Solana token risk JSON report",
+                    "parameters": [{"name": "mint", "in": "query", "required": True,
+                                    "schema": {"type": "string", "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"},
+                                    "description": "Solana token mint address (base58)"}],
+                    "x-payment-info": {"protocols": ["x402"],
+                                        "price": {"mode": "fixed", "currency": "USD", "amount": "%.2f" % PRICE_USDC}},
+                    "security": [{"x402": []}],
+                    "responses": {"200": {"description": "Risk report JSON", "content": {"application/json": {"schema": {"type": "object"}}}},
+                                  "402": {"description": "Payment required: x402 v2 challenge in PAYMENT-REQUIRED header and body"}},
+                }
+            }
+        },
+        "components": {"securitySchemes": {"x402": {"type": "apiKey", "in": "header", "name": "PAYMENT-SIGNATURE",
+                                                        "description": "Base64 x402 v2 payment payload (EIP-3009 USDC transfer authorization on Base)"}}},
+    }
+
+
 class H(BaseHTTPRequestHandler):
     server_version = "MintRisk/1.0"
     protocol_version = "HTTP/1.1"
@@ -500,7 +532,16 @@ class H(BaseHTTPRequestHandler):
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
+        if getattr(self, "_head", False):
+            return
         self.wfile.write(raw)
+
+    def do_HEAD(self):
+        self._head = True
+        try:
+            self.do_GET()
+        finally:
+            self._head = False
 
     def _json(self, code, obj):
         self._send(code, json.dumps(obj, indent=1))
@@ -520,9 +561,20 @@ class H(BaseHTTPRequestHandler):
                                     "x402": {"version": X402_VERSION, "network": X402_NETWORK,
                                              "amount": X402_AMOUNT, "asset": X402_ASSET,
                                              "facilitator": X402_FACILITATOR}})
+        if path in ("/favicon.ico", "/favicon.png"):
+            return self._send(200, FAVICON_PNG, "image/png")
+        if path == "/favicon.svg":
+            return self._send(200, FAVICON, "image/svg+xml")
+        if path == "/openapi.json":
+            return self._json(200, openapi_doc("https://" + self.headers.get("host", "localhost")))
+        if path == "/.well-known/x402":
+            base0 = "https://" + self.headers.get("host", "localhost")
+            return self._json(200, {"version": 1, "resources": [base0 + "/api/mint-risk"],
+                                    "ownershipProofs": [PAY_TO],
+                                    "instructions": "MintRisk: Solana token risk JSON. GET /api/mint-risk?mint=<mint>. Free tier then x402 USDC on Base."})
         if path in ("/api/mint-risk", "/api/paid"):
             return self._handle(path, q)
-        self._json(404, {"error": "not found", "endpoints": ["/api/mint-risk", "/api/paid", "/healthz"]})
+        self._json(404, {"error": "not found", "endpoints": ["/api/mint-risk", "/api/paid", "/healthz", "/openapi.json", "/.well-known/x402"]})
 
     def _handle(self, path, q):
         mint = (q.get("mint") or "").strip()
