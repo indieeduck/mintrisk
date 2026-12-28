@@ -571,12 +571,31 @@ class H(BaseHTTPRequestHandler):
         self.send_header("content-type", ctype)
         self.send_header("content-length", str(len(raw)))
         self.send_header("cache-control", "no-store")
+        self.send_header("access-control-allow-origin", "*")
+        self.send_header("access-control-expose-headers", "PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-Payment-Response")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
         if getattr(self, "_head", False):
             return
         self.wfile.write(raw)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("access-control-allow-origin", "*")
+        self.send_header("access-control-allow-methods", "GET, HEAD, OPTIONS")
+        self.send_header("access-control-allow-headers", "PAYMENT-SIGNATURE, X-PAYMENT, content-type, authorization")
+        self.send_header("access-control-max-age", "86400")
+        self.send_header("content-length", "0")
+        self.end_headers()
+
+    def _method_not_allowed(self):
+        self._send(405, json.dumps({"error": "method not allowed; use GET"}), extra={"allow": "GET, HEAD, OPTIONS"})
+
+    do_POST = _method_not_allowed
+    do_PUT = _method_not_allowed
+    do_PATCH = _method_not_allowed
+    do_DELETE = _method_not_allowed
 
     def do_HEAD(self):
         self._head = True
