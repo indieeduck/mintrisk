@@ -18,7 +18,7 @@ PAY_TO = os.environ.get("PAY_TO", "0xfC9b2aDFa0105CB6B3DA8E5EFA51191a2458C008").
 USDC_BASE = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
 FAVICON_PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGPg5hUiCTGMahjVMHw1AABP0CoBDy6/NAAAAABJRU5ErkJggg==")
 FAVICON = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0b0d12"/><text x="32" y="44" font-family="monospace" font-size="34" font-weight="700" fill="#7ee0c0" text-anchor="middle">M</text></svg>"""
-PRICE_USDC = float(os.environ.get("PRICE_USDC", "3"))
+PRICE_USDC = float(os.environ.get("PRICE_USDC", "0.05"))
 TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 TOKEN_PROGRAMS = {
     "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA": "spl-token",
@@ -440,7 +440,7 @@ pre{padding:12px;overflow:auto;font-size:13px}code{padding:1px 5px}
 </style></head><body>
 <h1>MintRisk</h1>
 <p>One GET, one verdict on a Solana token: mint/freeze authorities, Token-2022 extensions, holder count, top holders with tags, liquidity, and a risk score 0-100. Built for traders and AI agents that need a decision in a single call.</p>
-<p><span class="badge">no account</span><span class="badge">no KYC</span><span class="badge">USDC on Base</span><span class="badge">3 USDC / report</span></p>
+<p><span class="badge">no account</span><span class="badge">no KYC</span><span class="badge">USDC on Base</span><span class="badge">__PRICE__ USDC / report</span></p>
 
 <div class="card">
 <h2>Try it free</h2>
@@ -449,9 +449,9 @@ pre{padding:12px;overflow:auto;font-size:13px}code{padding:1px 5px}
 </div>
 
 <div class="card">
-<h2>Pay per report (3 USDC on Base)</h2>
+<h2>Pay per report (__PRICE__ USDC on Base)</h2>
 <p><b>For AI agents — x402 (automatic):</b> call the endpoint with no payment header; you get <code>402</code> with a
-<code>PAYMENT-REQUIRED</code> header (base64 JSON, x402 v2, <code>eip155:8453</code>, 3000000 atomic USDC).
+<code>PAYMENT-REQUIRED</code> header (base64 JSON, x402 v2, <code>eip155:8453</code>, __ATOMIC__ atomic USDC).
 Sign the EIP-3009 authorization and retry the same request with the base64 payload in
 <code>PAYMENT-SIGNATURE</code>. The server verifies and settles through Radius facilitator and returns the report with a
 <code>PAYMENT-RESPONSE</code> header (tx hash). No API key, no signup. Any x402 v2 client works.</p>
@@ -459,10 +459,10 @@ Sign the EIP-3009 authorization and retry the same request with the base64 paylo
 curl -H "PAYMENT-SIGNATURE: &lt;base64 PaymentPayload&gt;" "https://__HOST__/api/mint-risk?mint=&lt;MINT&gt;"</pre>
 <p><b>Manual:</b></p>
 <ol>
-<li>Send <b>3 USDC</b> on <b>Base</b> to:<br><code>__PAY_TO__</code></li>
+<li>Send <b>__PRICE__ USDC</b> on <b>Base</b> to:<br><code>__PAY_TO__</code></li>
 <li>Call the paid endpoint with your tx hash:<br>
 <pre>curl "https://__HOST__/api/paid?mint=&lt;MINT&gt;&amp;tx=0x&lt;TXHASH&gt;"</pre></li>
-<li>One tx = one report. The server checks the on-chain receipt (3 USDC to the address above, status success) and burns the hash. No signup, no email.</li>
+<li>One tx = one report. The server checks the on-chain receipt (__PRICE__ USDC to the address above, status success) and burns the hash. No signup, no email.</li>
 </ol>
 <p class="small">Bulk / subscription / other chain? Say hi in the thread where you found this page.</p>
 </div>
@@ -480,7 +480,7 @@ curl -H "PAYMENT-SIGNATURE: &lt;base64 PaymentPayload&gt;" "https://__HOST__/api
 }</pre>
 
 <h2>Tiếng Việt</h2>
-<p>API trả JSON rủi ro token Solana trong một request: quyền mint/freeze, tập trung ví, top holder kèm tag, thanh khoản, điểm rủi ro 0-100. Gọi thử miễn phí 10 lần/ngày. Trả 3 USDC trên Base, tx hash chính là vé — không tài khoản, không KYC.</p>
+<p>API trả JSON rủi ro token Solana trong một request: quyền mint/freeze, tập trung ví, top holder kèm tag, thanh khoản, điểm rủi ro 0-100. Gọi thử miễn phí 10 lần/ngày. Trả __PRICE__ USDC trên Base, tx hash chính là vé — không tài khoản, không KYC.</p>
 <p class="small">Screen tự động theo heuristic, không phải lời khuyên đầu tư. Nguồn: Solana RPC công khai, GoPlus, DexScreener.</p>
 </body></html>
 """
@@ -490,7 +490,7 @@ def openapi_doc(base):
         "openapi": "3.1.0",
         "info": {"title": "MintRisk", "version": "1.0.0",
                  "contact": {"email": "inviduck@proton.me", "url": base},
-                 "x-guidance": "GET /api/mint-risk?mint=<base58 mint>. Call without payment first: 2 free calls per 10 min per IP, 10/day. After the free tier you get HTTP 402 with a PAYMENT-REQUIRED header (x402 v2, Base, 3 USDC). Sign an EIP-3009 USDC authorization, retry with PAYMENT-SIGNATURE base64 JSON, get the full risk JSON. Docs: /openapi.json and /.well-known/x402.",
+                 "x-guidance": "GET /api/mint-risk?mint=<base58 mint>. Call without payment first: 2 free calls per 10 min per IP, 10/day. After the free tier you get HTTP 402 with a PAYMENT-REQUIRED header (x402 v2, Base, %.2f USDC)" % PRICE_USDC + ". Sign an EIP-3009 USDC authorization, retry with PAYMENT-SIGNATURE base64 JSON, get the full risk JSON. Docs: /openapi.json and /.well-known/x402.",
                  "description": "Solana token risk report in one HTTP GET: mint/freeze authorities, Token-2022 extensions, holders, liquidity, risk score 0-100. Free tier, then x402 USDC on Base."},
         "servers": [{"url": base}],
         "x-discovery": {"ownershipProofs": [PAY_TO]},
@@ -554,7 +554,7 @@ class H(BaseHTTPRequestHandler):
                 k, v = part.split("=", 1)
                 q[k] = urllib.parse.unquote(v)
         if path in ("/", "/index.html"):
-            return self._send(200, PAGE.replace("__HOST__", self.headers.get("host", "localhost")).replace("__PAY_TO__", PAY_TO),
+            return self._send(200, PAGE.replace("__HOST__", self.headers.get("host", "localhost")).replace("__PAY_TO__", PAY_TO).replace("__PRICE__", ("%.2f" % PRICE_USDC)).replace("__ATOMIC__", X402_AMOUNT),
                               "text/html; charset=utf-8")
         if path == "/healthz":
             return self._json(200, {"ok": True, "price_usdc": PRICE_USDC, "pay_to": PAY_TO,

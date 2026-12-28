@@ -9,10 +9,10 @@
 
 No account, no API key, no KYC.
 Free: 2 calls / 10 min / IP, 10 / day.
-Paid: 3 USDC on Base, two ways:
+Paid: 0.05 USDC on Base, two ways:
 
 **x402 v2 (for AI agents, automatic):** call the endpoint without payment → `402` with `PAYMENT-REQUIRED`
-(base64 JSON: `eip155:8453`, USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`, `amount` `3000000`, `payTo` our wallet).
+(base64 JSON: `eip155:8453`, USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`, `amount` `50000`, `payTo` our wallet).
 Retry the same URL with `PAYMENT-SIGNATURE: <base64 PaymentPayload>` (EIP-3009 authorization signed by the buyer).
 We verify + settle via the PayAI facilitator (`https://facilitator.payai.network`) and return the report with a
 `PAYMENT-RESPONSE` header containing the settlement tx. No API key, no signup, any x402 v2 client works.
