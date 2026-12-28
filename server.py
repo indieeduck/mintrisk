@@ -632,14 +632,14 @@ class H(BaseHTTPRequestHandler):
             return self._json(200, agent_card("https://" + self.headers.get("host", "localhost")))
         if path == "/openapi.json":
             return self._json(200, openapi_doc("https://" + self.headers.get("host", "localhost")))
-        if path == "/.well-known/x402":
+        if path in ("/.well-known/x402", "/.well-known/x402.json"):
             base0 = "https://" + self.headers.get("host", "localhost")
             return self._json(200, {"version": 1, "resources": [base0 + "/api/mint-risk"],
                                     "ownershipProofs": [PAY_TO],
                                     "instructions": "MintRisk: Solana token risk JSON. GET /api/mint-risk?mint=<mint>. Free tier then x402 USDC on Base."})
         if path in ("/api/mint-risk", "/api/paid"):
             return self._handle(path, q)
-        self._json(404, {"error": "not found", "endpoints": ["/api/mint-risk", "/api/paid", "/healthz", "/openapi.json", "/.well-known/x402"]})
+        self._json(404, {"error": "not found", "endpoints": ["/api/mint-risk", "/api/paid", "/healthz", "/openapi.json", "/.well-known/x402", "/.well-known/x402.json"]})
 
     def _handle(self, path, q):
         mint = (q.get("mint") or "").strip()
