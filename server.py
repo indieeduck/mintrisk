@@ -515,6 +515,48 @@ def openapi_doc(base):
     }
 
 
+
+LLMS = """# MintRisk
+
+Solana token risk report in one HTTP GET: mint/freeze authority, Token-2022 extensions,
+top-holder concentration, dev holdings, liquidity, risk score 0-100.
+
+## Endpoint
+GET {base}/api/mint-risk?mint=<base58 Solana mint>
+
+## Pricing
+Free: 2 calls / 10 min / IP, 10 per day.
+After that: HTTP 402 with PAYMENT-REQUIRED header (x402 v2, Base, {price} USDC per report, EIP-3009).
+Facilitator: {fac}. Asset: USDC on Base.
+
+## Discovery
+{base}/openapi.json
+{base}/.well-known/x402
+{base}/.well-known/agent-card.json
+
+## Notes
+- No account, no API key, no KYC.
+- One call returns the full JSON report; there is no cheaper partial tier.
+"""
+
+def llms_txt(base):
+    return LLMS.format(base=base, price=("%.2f" % PRICE_USDC), fac=X402_FACILITATOR)
+
+def agent_card(base):
+    return {
+        "name": "MintRisk",
+        "description": "Solana token risk JSON: mint/freeze authority, Token-2022 extensions, holders, liquidity, risk score 0-100.",
+        "url": base,
+        "version": "1.0.0",
+        "protocols": ["x402"],
+        "capabilities": {"streaming": False, "pushNotifications": False},
+        "skills": [{"id": "mint-risk", "name": "Solana token risk report",
+                    "description": "GET /api/mint-risk?mint=<mint> returns a JSON risk report for a Solana token.",
+                    "examples": ["mint=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"]}],
+        "defaultInputModes": ["text/plain"],
+        "defaultOutputModes": ["application/json"],
+    }
+
 class H(BaseHTTPRequestHandler):
     server_version = "MintRisk/1.0"
     protocol_version = "HTTP/1.1"
@@ -565,6 +607,10 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, FAVICON_PNG, "image/png")
         if path == "/favicon.svg":
             return self._send(200, FAVICON, "image/svg+xml")
+        if path == "/llms.txt":
+            return self._send(200, llms_txt("https://" + self.headers.get("host", "localhost")), "text/plain; charset=utf-8")
+        if path == "/.well-known/agent-card.json":
+            return self._json(200, agent_card("https://" + self.headers.get("host", "localhost")))
         if path == "/openapi.json":
             return self._json(200, openapi_doc("https://" + self.headers.get("host", "localhost")))
         if path == "/.well-known/x402":
