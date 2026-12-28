@@ -140,6 +140,11 @@ X402_NETWORK = "eip155:8453"
 X402_ASSET = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
 X402_PAY_TO = "0xfC9b2aDFa0105CB6B3DA8E5EFA51191a2458C008"
 X402_AMOUNT = str(int(round(PRICE_USDC * 1_000_000)))
+# Cheap basic endpoint: same engine, compact payload, lower price.
+BASIC_PRICE_USDC = float(os.environ.get("BASIC_PRICE_USDC", "0.01"))
+ROUTE_PRICE = {"/api/mint-risk": PRICE_USDC, "/api/risk": BASIC_PRICE_USDC}
+def route_amount(path):
+    return str(int(round(ROUTE_PRICE.get(path, PRICE_USDC) * 1_000_000)))
 X402_MAX_TIMEOUT = 300
 X402_USED = os.path.join(STATE_DIR, "x402_used.json")
 # Bazaar discovery declaration (generated with @x402/extensions declareDiscoveryExtension)
@@ -171,31 +176,38 @@ def x402_burn(key):
         os.replace(tmp, X402_USED)
         return True
 
-def x402_req():
+def x402_req(amount=None):
     return {
         "scheme": "exact",
         "network": X402_NETWORK,
-        "amount": X402_AMOUNT,
+        "amount": amount or X402_AMOUNT,
         "asset": X402_ASSET,
         "payTo": X402_PAY_TO,
         "maxTimeoutSeconds": X402_MAX_TIMEOUT,
         "extra": {"name": "USD Coin", "version": "2"},
     }
 
-def x402_challenge(base, mint, err="PAYMENT-SIGNATURE header required (x402)"):
-    return {
+def x402_challenge(base, mint, err="PAYMENT-SIGNATURE header required (x402)", path="/api/mint-risk"):
+    desc = ("MintRisk basic: compact Solana token risk JSON (score, tier, flags, authorities, holders, liquidity)"
+            if path == "/api/risk" else
+            "MintRisk: Solana token risk JSON (mint/freeze authority, Token-2022 extensions, top holders, liquidity, score 0-100)")
+    ch = {
         "x402Version": X402_VERSION,
         "error": err,
         "resource": {
-            "url": ("%s/api/mint-risk?mint=%s" % (base, mint)) if mint else ("%s/api/mint-risk" % base),
-            "description": "MintRisk: Solana token risk JSON (mint/freeze authority, Token-2022 extensions, top holders, liquidity, score 0-100)",
+            "url": (("%s%s?mint=%s" % (base, path, mint)) if mint else ("%s%s" % (base, path))),
+            "description": desc,
             "mimeType": "application/json",
             "serviceName": "MintRisk",
             "tags": ["solana", "token-risk", "api"],
         },
-        "accepts": [x402_req()],
-        "extensions": X402_BAZAAR,
+        "accepts": [x402_req(route_amount(path))],
     }
+    if path == "/api/risk":
+        ch["extensions"] = {"bazaar": X402_BAZAAR["bazaar"]}
+    else:
+        ch["extensions"] = X402_BAZAAR
+    return ch
 
 def x402_post(path, body):
     data = json.dumps(body).encode()
@@ -211,7 +223,7 @@ def x402_post(path, body):
         except Exception:
             return {"_http": e.code, "error": "facilitator HTTP %s" % e.code}
 
-def x402_check(payload):
+def x402_check(payload, amount=None):
     """Validate a PaymentPayload locally against our requirements.
     Return (ok, msg, replay_key, payer)."""
     if not isinstance(payload, dict):
@@ -224,7 +236,7 @@ def x402_check(payload):
     if str(acc.get("payTo", "")).lower() != PAY_TO or str(acc.get("asset", "")).lower() != X402_ASSET.lower():
         return False, "accepted.payTo/asset mismatch", None, None
     try:
-        if int(acc.get("amount", "0")) < int(X402_AMOUNT):
+        if int(acc.get("amount", "0")) < int(amount or X402_AMOUNT):
             return False, "accepted.amount below price", None, None
     except (TypeError, ValueError):
         return False, "accepted.amount invalid", None, None
@@ -235,7 +247,7 @@ def x402_check(payload):
     if str(auth.get("to", "")).lower() != PAY_TO:
         return False, "authorization.to is not our payTo", None, None
     try:
-        if int(auth.get("value", "0")) < int(X402_AMOUNT):
+        if int(auth.get("value", "0")) < int(amount or X402_AMOUNT):
             return False, "authorization.value below price", None, None
         now = int(time.time())
         if int(auth.get("validBefore", "0")) <= now:
@@ -490,7 +502,7 @@ def openapi_doc(base):
         "openapi": "3.1.0",
         "info": {"title": "MintRisk", "version": "1.0.0",
                  "contact": {"email": "inviduck@proton.me", "url": base},
-                 "x-guidance": "GET /api/mint-risk?mint=<base58 mint>. Call without payment first: 2 free calls per 10 min per IP, 10/day. After the free tier you get HTTP 402 with a PAYMENT-REQUIRED header (x402 v2, Base, %.2f USDC)" % PRICE_USDC + ". Sign an EIP-3009 USDC authorization, retry with PAYMENT-SIGNATURE base64 JSON, get the full risk JSON. Docs: /openapi.json and /.well-known/x402.",
+                 "x-guidance": "GET /api/mint-risk?mint=<base58 mint>. Call without payment first: 2 free calls per 10 min per IP, 10/day. After the free tier you get HTTP 402 with a PAYMENT-REQUIRED header (x402 v2, Base, %.2f USDC)" % PRICE_USDC + ". Sign an EIP-3009 USDC authorization, retry with PAYMENT-SIGNATURE base64 JSON, get the full risk JSON. Cheaper compact variant: GET /api/risk?mint=<mint>, %.2f USDC, always x402 (no free tier), returns score/tier/flags/authorities/holders/market. Docs: /openapi.json and /.well-known/x402." % BASIC_PRICE_USDC,
                  "description": "Solana token risk report in one HTTP GET: mint/freeze authorities, Token-2022 extensions, holders, liquidity, risk score 0-100. Free tier, then x402 USDC on Base."},
         "servers": [{"url": base}],
         "x-discovery": {"ownershipProofs": [PAY_TO]},
@@ -508,6 +520,20 @@ def openapi_doc(base):
                     "responses": {"200": {"description": "Risk report JSON", "content": {"application/json": {"schema": {"type": "object"}}}},
                                   "402": {"description": "Payment required: x402 v2 challenge in PAYMENT-REQUIRED header and body"}},
                 }
+            },
+            "/api/risk": {
+                "get": {
+                    "operationId": "mintRiskBasic",
+                    "summary": "Solana token risk - compact JSON (score, tier, flags, authorities, holders, market)",
+                    "parameters": [{"name": "mint", "in": "query", "required": True,
+                                    "schema": {"type": "string", "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"},
+                                    "description": "Solana token mint address (base58)"}],
+                    "x-payment-info": {"protocols": ["x402"],
+                                        "price": {"mode": "fixed", "currency": "USD", "amount": "%.2f" % BASIC_PRICE_USDC}},
+                    "security": [{"x402": []}],
+                    "responses": {"200": {"description": "Compact risk JSON", "content": {"application/json": {"schema": {"type": "object"}}}},
+                                  "402": {"description": "Payment required: x402 v2 challenge (no free tier on this route)"}},
+                }
             }
         },
         "components": {"securitySchemes": {"x402": {"type": "apiKey", "in": "header", "name": "PAYMENT-SIGNATURE",
@@ -521,12 +547,14 @@ LLMS = """# MintRisk
 Solana token risk report in one HTTP GET: mint/freeze authority, Token-2022 extensions,
 top-holder concentration, dev holdings, liquidity, risk score 0-100.
 
-## Endpoint
-GET {base}/api/mint-risk?mint=<base58 Solana mint>
+## Endpoints
+GET {base}/api/mint-risk?mint=<base58 Solana mint>   (full report)
+GET {base}/api/risk?mint=<base58 Solana mint>        (compact report, cheaper, x402 only)
 
 ## Pricing
 Free: 2 calls / 10 min / IP, 10 per day.
 After that: HTTP 402 with PAYMENT-REQUIRED header (x402 v2, Base, {price} USDC per report, EIP-3009).
+Compact /api/risk: {basic} USDC per call, x402 only (no free tier).
 Facilitator: {fac}. Asset: USDC on Base.
 
 ## Discovery
@@ -536,11 +564,11 @@ Facilitator: {fac}. Asset: USDC on Base.
 
 ## Notes
 - No account, no API key, no KYC.
-- One call returns the full JSON report; there is no cheaper partial tier.
+- /api/mint-risk returns the full JSON report; /api/risk returns a compact subset at a lower price.
 """
 
 def llms_txt(base):
-    return LLMS.format(base=base, price=("%.2f" % PRICE_USDC), fac=X402_FACILITATOR)
+    return LLMS.format(base=base, price=("%.2f" % PRICE_USDC), basic=("%.2f" % BASIC_PRICE_USDC), fac=X402_FACILITATOR)
 
 def agent_card(base):
     return {
@@ -634,10 +662,10 @@ class H(BaseHTTPRequestHandler):
             return self._json(200, openapi_doc("https://" + self.headers.get("host", "localhost")))
         if path in ("/.well-known/x402", "/.well-known/x402.json"):
             base0 = "https://" + self.headers.get("host", "localhost")
-            return self._json(200, {"version": 1, "resources": [base0 + "/api/mint-risk"],
+            return self._json(200, {"version": 1, "resources": [base0 + "/api/mint-risk", base0 + "/api/risk"],
                                     "ownershipProofs": [PAY_TO],
                                     "instructions": "MintRisk: Solana token risk JSON. GET /api/mint-risk?mint=<mint>. Free tier then x402 USDC on Base."})
-        if path in ("/api/mint-risk", "/api/paid"):
+        if path in ("/api/mint-risk", "/api/risk", "/api/paid"):
             return self._handle(path, q)
         self._json(404, {"error": "not found", "endpoints": ["/api/mint-risk", "/api/paid", "/healthz", "/openapi.json", "/.well-known/x402", "/.well-known/x402.json"]})
 
@@ -654,8 +682,8 @@ class H(BaseHTTPRequestHandler):
         base = "https://" + host
         sig_hdr = self.headers.get("payment-signature") or self.headers.get("x-payment")
         x402 = None
-        if path == "/api/mint-risk" and sig_hdr:
-            return self._handle_x402(mint, sig_hdr, base)
+        if path in ("/api/mint-risk", "/api/risk") and sig_hdr:
+            return self._handle_x402(mint, sig_hdr, base, path)
         paid_tx = None
         if path == "/api/paid":
             tx = (q.get("tx") or "").strip()
@@ -670,6 +698,9 @@ class H(BaseHTTPRequestHandler):
             if not ok:
                 return self._json(402, {"error": msg, "price_usdc": PRICE_USDC, "pay_to": PAY_TO, "chain": "base"})
             paid_tx = tx
+        elif path == "/api/risk":
+            ch = x402_challenge(base, mint, "payment required (x402): /api/risk costs %.2f USDC" % BASIC_PRICE_USDC, path)
+            return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
         else:
             ok, msg = rate_check(ip)
             if not ok:
@@ -681,6 +712,10 @@ class H(BaseHTTPRequestHandler):
             rep, err = analyze(mint)
             if err:
                 return self._json(400 if ("not a" in err or "not found" in err) else 502, {"error": err})
+            if path == "/api/risk":
+                rep = {k: rep.get(k) for k in ("mint", "token", "mint_authority", "freeze_authority",
+                                               "holder_count", "top_holders_pct", "market", "flags",
+                                               "risk_score", "risk_tier", "generated_at")}
             if paid_tx and not burn(paid_tx):
                 return self._json(409, {"error": "tx hash already used"})
             if paid_tx:
@@ -695,24 +730,26 @@ class H(BaseHTTPRequestHandler):
         finally:
             CONC.release()
 
-    def _handle_x402(self, mint, sig_hdr, base):
+    def _handle_x402(self, mint, sig_hdr, base, path="/api/mint-risk"):
+        amt = route_amount(path)
+        price = ROUTE_PRICE.get(path, PRICE_USDC)
         try:
             payload = json.loads(base64.b64decode(sig_hdr).decode())
         except Exception:
-            ch = x402_challenge(base, mint, "PAYMENT-SIGNATURE header is not valid base64 JSON")
+            ch = x402_challenge(base, mint, "PAYMENT-SIGNATURE header is not valid base64 JSON", path)
             return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
-        ok, msg, key, payer = x402_check(payload)
+        ok, msg, key, payer = x402_check(payload, amt)
         if not ok:
-            ch = x402_challenge(base, mint, "invalid payment: " + msg)
+            ch = x402_challenge(base, mint, "invalid payment: " + msg, path)
             return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
         if x402_is_used(key):
-            ch = x402_challenge(base, mint, "authorization nonce already used")
+            ch = x402_challenge(base, mint, "authorization nonce already used", path)
             return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
-        reqs = x402_req()
+        reqs = x402_req(amt)
         body = {"x402Version": X402_VERSION, "paymentPayload": payload, "paymentRequirements": reqs}
         v = x402_post("/verify", body)
         if not v.get("isValid"):
-            ch = x402_challenge(base, mint, "payment not verified: %s" % str(v.get("invalidReason") or v.get("error") or v)[:200])
+            ch = x402_challenge(base, mint, "payment not verified: %s" % str(v.get("invalidReason") or v.get("error") or v)[:200], path)
             return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
         payer = v.get("payer") or payer
         if not CONC.acquire(blocking=False):
@@ -723,16 +760,16 @@ class H(BaseHTTPRequestHandler):
                 return self._json(400 if ("not a" in err or "not found" in err) else 502,
                                   {"error": err, "note": "payment not settled; nothing charged"})
             if not x402_burn(key):
-                ch = x402_challenge(base, mint, "authorization nonce already used")
+                ch = x402_challenge(base, mint, "authorization nonce already used", path)
                 return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
             s = x402_post("/settle", body)
             if not s.get("success"):
                 with _x402_lock:
                     _x402_used.discard(key)
-                ch = x402_challenge(base, mint, "settlement failed: %s" % str(s.get("errorReason") or s.get("error") or s)[:200])
+                ch = x402_challenge(base, mint, "settlement failed: %s" % str(s.get("errorReason") or s.get("error") or s)[:200], path)
                 return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
             tx = s.get("transaction") or s.get("txHash") or ""
-            rep["payment"] = {"scheme": "x402", "tx": tx, "paid_usdc": PRICE_USDC,
+            rep["payment"] = {"scheme": "x402", "tx": tx, "paid_usdc": price,
                               "chain": "base", "network": X402_NETWORK, "payer": payer}
             settle = {"success": True, "transaction": tx, "network": X402_NETWORK, "payer": payer}
             return self._send(200, json.dumps(rep, indent=1), extra={"PAYMENT-RESPONSE": b64json(settle)})
