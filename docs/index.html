@@ -44,11 +44,13 @@ curl -H "PAYMENT-SIGNATURE: &lt;base64 PaymentPayload&gt;" "https://mintrisk.tai
 <p><code>GET /api/risk?mint=&lt;MINT&gt;</code> — compact: score, tier, flags, authorities, holder count, top-holders %, market.<br>
 <code>GET /api/holders?mint=&lt;MINT&gt;</code> — holder count, top-holder %, deployer holdings, flags, score.<br>
 <code>GET /api/liquidity?mint=&lt;MINT&gt;</code> — liquidity USD, FDV, market cap, 24h volume, organic score, DEX pairs.<br>
-<code>GET /api/dev?mint=&lt;MINT&gt;</code> — deployer address, holdings %, mint history.</p>
+<code>GET /api/dev?mint=&lt;MINT&gt;</code> — deployer address, holdings %, mint history.<br>
+<code>GET /api/authority?mint=&lt;MINT&gt;</code> — mint/freeze authority, Token-2022 extensions.</p>
 <pre>curl "https://mintrisk.tailb50df0.ts.net/api/risk?mint=&lt;MINT&gt;"      # -> 402, 10000 atomic USDC
 curl "https://mintrisk.tailb50df0.ts.net/api/holders?mint=&lt;MINT&gt;"   # -> 402, 10000 atomic USDC
 curl "https://mintrisk.tailb50df0.ts.net/api/liquidity?mint=&lt;MINT&gt;" # -> 402, 10000 atomic USDC
-curl "https://mintrisk.tailb50df0.ts.net/api/dev?mint=&lt;MINT&gt;"       # -> 402, 10000 atomic USDC</pre>
+curl "https://mintrisk.tailb50df0.ts.net/api/dev?mint=&lt;MINT&gt;"       # -> 402, 10000 atomic USDC
+curl "https://mintrisk.tailb50df0.ts.net/api/authority?mint=&lt;MINT&gt;" # -> 402, 10000 atomic USDC</pre>
 <p class="small">Same x402 v2 flow, no free tier on these two routes.</p>
 </div>
 
