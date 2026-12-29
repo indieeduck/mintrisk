@@ -227,6 +227,9 @@ def x402_challenge(base, mint, err="PAYMENT-SIGNATURE header required (x402)", p
             "tags": ["solana", "token-risk", "api"],
         },
         "accepts": [x402_req(route_amount(path))],
+        "hint": ("Pay with any x402 client (e.g. x402-fetch, x402-sdk) on Base using the accepts entry; retry the same URL with "
+                 "a PAYMENT-SIGNATURE header. Free tier: 2 calls / 10 min per IP on /api/mint-risk. Docs: %s/llms.txt, "
+                 "pricing and full list: %s/" % (base, base)),
     }
     if path in ROUTE_FIELDS:
         ch["extensions"] = {"bazaar": X402_BAZAAR["bazaar"]}
