@@ -789,6 +789,8 @@ class H(BaseHTTPRequestHandler):
             if err:
                 return self._json(400 if ("not a" in err or "not found" in err) else 502,
                                   {"error": err, "note": "payment not settled; nothing charged"})
+            if path in ROUTE_FIELDS:
+                rep = {k: rep.get(k) for k in ROUTE_FIELDS[path]}
             if not x402_burn(key):
                 ch = x402_challenge(base, mint, "authorization nonce already used", path)
                 return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
