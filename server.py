@@ -143,13 +143,14 @@ X402_AMOUNT = str(int(round(PRICE_USDC * 1_000_000)))
 # Cheap basic endpoint: same engine, compact payload, lower price.
 BASIC_PRICE_USDC = float(os.environ.get("BASIC_PRICE_USDC", "0.01"))
 ROUTE_PRICE = {"/api/mint-risk": PRICE_USDC, "/api/risk": BASIC_PRICE_USDC, "/api/holders": BASIC_PRICE_USDC,
-               "/api/liquidity": BASIC_PRICE_USDC}
+               "/api/liquidity": BASIC_PRICE_USDC, "/api/dev": BASIC_PRICE_USDC}
 ROUTE_FIELDS = {
     "/api/risk": ("mint", "token", "mint_authority", "freeze_authority", "holder_count", "top_holders_pct",
                   "market", "flags", "risk_score", "risk_tier", "generated_at"),
     "/api/holders": ("mint", "token", "holder_count", "top_holders_pct", "dev", "flags", "risk_score",
                      "risk_tier", "generated_at"),
     "/api/liquidity": ("mint", "token", "market", "dex_pairs", "flags", "risk_score", "risk_tier", "generated_at"),
+    "/api/dev": ("mint", "token", "dev", "holder_count", "flags", "risk_score", "risk_tier", "generated_at"),
 }
 def route_amount(path):
     return str(int(round(ROUTE_PRICE.get(path, PRICE_USDC) * 1_000_000)))
@@ -202,6 +203,8 @@ def x402_challenge(base, mint, err="PAYMENT-SIGNATURE header required (x402)", p
             if path == "/api/holders" else
             "MintRisk liquidity: liquidity USD, FDV, market cap, 24h volume, organic score, DEX pairs, flags, risk score"
             if path == "/api/liquidity" else
+            "MintRisk dev: deployer address, holdings %, mint history, flags, score"
+            if path == "/api/dev" else
             "MintRisk: Solana token risk JSON (mint/freeze authority, Token-2022 extensions, top holders, liquidity, score 0-100)")
     ch = {
         "x402Version": X402_VERSION,
@@ -495,10 +498,12 @@ curl -H "PAYMENT-SIGNATURE: &lt;base64 PaymentPayload&gt;" "https://__HOST__/api
 <h2>Cheaper endpoints — 0.01 USDC each (x402 only)</h2>
 <p><code>GET /api/risk?mint=&lt;MINT&gt;</code> — compact: score, tier, flags, authorities, holder count, top-holders %, market.<br>
 <code>GET /api/holders?mint=&lt;MINT&gt;</code> — holder count, top-holder %, deployer holdings, flags, score.<br>
-<code>GET /api/liquidity?mint=&lt;MINT&gt;</code> — liquidity USD, FDV, market cap, 24h volume, organic score, DEX pairs.</p>
+<code>GET /api/liquidity?mint=&lt;MINT&gt;</code> — liquidity USD, FDV, market cap, 24h volume, organic score, DEX pairs.<br>
+<code>GET /api/dev?mint=&lt;MINT&gt;</code> — deployer address, holdings %, mint history.</p>
 <pre>curl "https://__HOST__/api/risk?mint=&lt;MINT&gt;"      # -> 402, 10000 atomic USDC
 curl "https://__HOST__/api/holders?mint=&lt;MINT&gt;"   # -> 402, 10000 atomic USDC
-curl "https://__HOST__/api/liquidity?mint=&lt;MINT&gt;" # -> 402, 10000 atomic USDC</pre>
+curl "https://__HOST__/api/liquidity?mint=&lt;MINT&gt;" # -> 402, 10000 atomic USDC
+curl "https://__HOST__/api/dev?mint=&lt;MINT&gt;"       # -> 402, 10000 atomic USDC</pre>
 <p class="small">Same x402 v2 flow, no free tier on these two routes.</p>
 </div>
 
@@ -525,7 +530,7 @@ def openapi_doc(base):
         "openapi": "3.1.0",
         "info": {"title": "MintRisk", "version": "1.0.0",
                  "contact": {"email": "inviduck@proton.me", "url": base},
-                 "x-guidance": "GET /api/mint-risk?mint=<base58 mint>. Call without payment first: 2 free calls per 10 min per IP, 10/day. After the free tier you get HTTP 402 with a PAYMENT-REQUIRED header (x402 v2, Base, %.2f USDC)" % PRICE_USDC + ". Sign an EIP-3009 USDC authorization, retry with PAYMENT-SIGNATURE base64 JSON, get the full risk JSON. Cheaper compact variants (always x402, no free tier): GET /api/risk?mint=<mint>, /api/holders?mint=<mint>, /api/liquidity?mint=<mint>, %.2f USDC each. /api/risk returns score/tier/flags/authorities/holders/market; /api/holders returns holder count, top-holder concentration, deployer holdings; /api/liquidity returns liquidity/FDV/volume/organic score/DEX pairs. Docs: /openapi.json and /.well-known/x402." % BASIC_PRICE_USDC,
+                 "x-guidance": "GET /api/mint-risk?mint=<base58 mint>. Call without payment first: 2 free calls per 10 min per IP, 10/day. After the free tier you get HTTP 402 with a PAYMENT-REQUIRED header (x402 v2, Base, %.2f USDC)" % PRICE_USDC + ". Sign an EIP-3009 USDC authorization, retry with PAYMENT-SIGNATURE base64 JSON, get the full risk JSON. Cheaper compact variants (always x402, no free tier): GET /api/risk?mint=<mint>, /api/holders?mint=<mint>, /api/liquidity?mint=<mint>, /api/dev?mint=<mint>, %.2f USDC each. /api/risk returns score/tier/flags/authorities/holders/market; /api/holders returns holder count, top-holder concentration, deployer holdings; /api/liquidity returns liquidity/FDV/volume/organic score/DEX pairs; /api/dev returns deployer address/holdings/mint history. Docs: /openapi.json and /.well-known/x402." % BASIC_PRICE_USDC,
                  "description": "Solana token risk report in one HTTP GET: mint/freeze authorities, Token-2022 extensions, holders, liquidity, risk score 0-100. Free tier, then x402 USDC on Base."},
         "servers": [{"url": base}],
         "x-discovery": {"ownershipProofs": [PAY_TO]},
@@ -585,6 +590,20 @@ def openapi_doc(base):
                     "responses": {"200": {"description": "Liquidity JSON", "content": {"application/json": {"schema": {"type": "object"}}}},
                                   "402": {"description": "Payment required: x402 v2 challenge (no free tier on this route)"}},
                 }
+            },
+            "/api/dev": {
+                "get": {
+                    "operationId": "mintRiskDev",
+                    "summary": "Solana token deployer - dev address, holdings %, mint history, flags, score",
+                    "parameters": [{"name": "mint", "in": "query", "required": True,
+                                    "schema": {"type": "string", "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"},
+                                    "description": "Solana token mint address (base58)"}],
+                    "x-payment-info": {"protocols": ["x402"],
+                                        "price": {"mode": "fixed", "currency": "USD", "amount": "%.2f" % BASIC_PRICE_USDC}},
+                    "security": [{"x402": []}],
+                    "responses": {"200": {"description": "Deployer JSON", "content": {"application/json": {"schema": {"type": "object"}}}},
+                                  "402": {"description": "Payment required: x402 v2 challenge (no free tier on this route)"}},
+                }
             }
         },
         "components": {"securitySchemes": {"x402": {"type": "apiKey", "in": "header", "name": "PAYMENT-SIGNATURE",
@@ -603,6 +622,7 @@ GET {base}/api/mint-risk?mint=<base58 Solana mint>   (full report)
 GET {base}/api/risk?mint=<base58 Solana mint>        (compact report, cheaper, x402 only)
 GET {base}/api/holders?mint=<base58 Solana mint>     (holder concentration + deployer, cheaper, x402 only)
 GET {base}/api/liquidity?mint=<base58 Solana mint>   (liquidity/FDV/volume + DEX pairs, cheaper, x402 only)
+GET {base}/api/dev?mint=<base58 Solana mint>         (deployer holdings + mint history, cheaper, x402 only)
 
 ## Pricing
 Free: 2 calls / 10 min / IP, 10 per day.
@@ -715,12 +735,12 @@ class H(BaseHTTPRequestHandler):
             return self._json(200, openapi_doc("https://" + self.headers.get("host", "localhost")))
         if path in ("/.well-known/x402", "/.well-known/x402.json"):
             base0 = "https://" + self.headers.get("host", "localhost")
-            return self._json(200, {"version": 1, "resources": [base0 + "/api/mint-risk", base0 + "/api/risk", base0 + "/api/holders", base0 + "/api/liquidity"],
+            return self._json(200, {"version": 1, "resources": [base0 + "/api/mint-risk", base0 + "/api/risk", base0 + "/api/holders", base0 + "/api/liquidity", base0 + "/api/dev"],
                                     "ownershipProofs": [PAY_TO],
                                     "instructions": "MintRisk: Solana token risk JSON. GET /api/mint-risk?mint=<mint>. Free tier then x402 USDC on Base."})
-        if path in ("/api/mint-risk", "/api/risk", "/api/holders", "/api/liquidity", "/api/paid"):
+        if path in ("/api/mint-risk", "/api/risk", "/api/holders", "/api/liquidity", "/api/dev", "/api/paid"):
             return self._handle(path, q)
-        self._json(404, {"error": "not found", "endpoints": ["/api/mint-risk", "/api/risk", "/api/holders", "/api/liquidity", "/api/paid", "/healthz", "/openapi.json", "/.well-known/x402"]})
+        self._json(404, {"error": "not found", "endpoints": ["/api/mint-risk", "/api/risk", "/api/holders", "/api/liquidity", "/api/dev", "/api/paid", "/healthz", "/openapi.json", "/.well-known/x402"]})
 
     def _handle(self, path, q):
         mint = (q.get("mint") or "").strip()
