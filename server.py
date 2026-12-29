@@ -18,7 +18,10 @@ PAY_TO = os.environ.get("PAY_TO", "0xfC9b2aDFa0105CB6B3DA8E5EFA51191a2458C008").
 USDC_BASE = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
 FAVICON_PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGPg5hUiCTGMahjVMHw1AABP0CoBDy6/NAAAAABJRU5ErkJggg==")
 FAVICON = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#0b0d12"/><text x="32" y="44" font-family="monospace" font-size="34" font-weight="700" fill="#7ee0c0" text-anchor="middle">M</text></svg>"""
-PRICE_USDC = float(os.environ.get("PRICE_USDC", "0.05"))
+def pstr(x):
+    return ("%.3f" % x).rstrip("0").rstrip(".") or "0"
+
+PRICE_USDC = float(os.environ.get("PRICE_USDC", "0.02"))
 TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 TOKEN_PROGRAMS = {
     "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA": "spl-token",
@@ -141,7 +144,7 @@ X402_ASSET = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
 X402_PAY_TO = "0xfC9b2aDFa0105CB6B3DA8E5EFA51191a2458C008"
 X402_AMOUNT = str(int(round(PRICE_USDC * 1_000_000)))
 # Cheap basic endpoint: same engine, compact payload, lower price.
-BASIC_PRICE_USDC = float(os.environ.get("BASIC_PRICE_USDC", "0.01"))
+BASIC_PRICE_USDC = float(os.environ.get("BASIC_PRICE_USDC", "0.005"))
 ROUTE_PRICE = {"/api/mint-risk": PRICE_USDC, "/api/risk": BASIC_PRICE_USDC, "/api/holders": BASIC_PRICE_USDC,
                "/api/liquidity": BASIC_PRICE_USDC, "/api/dev": BASIC_PRICE_USDC,
                "/api/authority": BASIC_PRICE_USDC}
@@ -211,7 +214,7 @@ def x402_challenge(base, mint, err="PAYMENT-SIGNATURE header required (x402)", p
             "MintRisk authority: mint/freeze authority, Token-2022 extensions, flags, score"
             if path == "/api/authority" else
             "MintRisk: Solana token risk JSON (mint/freeze authority, Token-2022 extensions, top holders, liquidity, score 0-100). "
-            "Cheaper 0.01 USDC slices: /api/risk (score+flags+authorities+holders+market), /api/holders, /api/liquidity, "
+            "Cheaper 0.005 USDC slices: /api/risk (score+flags+authorities+holders+market), /api/holders, /api/liquidity, "
             "/api/dev, /api/authority - same ?mint= query, same x402 flow")
     ch = {
         "x402Version": X402_VERSION,
@@ -502,17 +505,17 @@ curl -H "PAYMENT-SIGNATURE: &lt;base64 PaymentPayload&gt;" "https://__HOST__/api
 </div>
 
 <div class="card">
-<h2>Cheaper endpoints — 0.01 USDC each (x402 only)</h2>
+<h2>Cheaper endpoints — 0.005 USDC each (x402 only)</h2>
 <p><code>GET /api/risk?mint=&lt;MINT&gt;</code> — compact: score, tier, flags, authorities, holder count, top-holders %, market.<br>
 <code>GET /api/holders?mint=&lt;MINT&gt;</code> — holder count, top-holder %, deployer holdings, flags, score.<br>
 <code>GET /api/liquidity?mint=&lt;MINT&gt;</code> — liquidity USD, FDV, market cap, 24h volume, organic score, DEX pairs.<br>
 <code>GET /api/dev?mint=&lt;MINT&gt;</code> — deployer address, holdings %, mint history.<br>
 <code>GET /api/authority?mint=&lt;MINT&gt;</code> — mint/freeze authority, Token-2022 extensions.</p>
-<pre>curl "https://__HOST__/api/risk?mint=&lt;MINT&gt;"      # -> 402, 10000 atomic USDC
-curl "https://__HOST__/api/holders?mint=&lt;MINT&gt;"   # -> 402, 10000 atomic USDC
-curl "https://__HOST__/api/liquidity?mint=&lt;MINT&gt;" # -> 402, 10000 atomic USDC
-curl "https://__HOST__/api/dev?mint=&lt;MINT&gt;"       # -> 402, 10000 atomic USDC
-curl "https://__HOST__/api/authority?mint=&lt;MINT&gt;" # -> 402, 10000 atomic USDC</pre>
+<pre>curl "https://__HOST__/api/risk?mint=&lt;MINT&gt;"      # -> 402, 5000 atomic USDC
+curl "https://__HOST__/api/holders?mint=&lt;MINT&gt;"   # -> 402, 5000 atomic USDC
+curl "https://__HOST__/api/liquidity?mint=&lt;MINT&gt;" # -> 402, 5000 atomic USDC
+curl "https://__HOST__/api/dev?mint=&lt;MINT&gt;"       # -> 402, 5000 atomic USDC
+curl "https://__HOST__/api/authority?mint=&lt;MINT&gt;" # -> 402, 5000 atomic USDC</pre>
 <p class="small">Same x402 v2 flow, no free tier on these two routes.</p>
 </div>
 
@@ -539,7 +542,7 @@ def openapi_doc(base):
         "openapi": "3.1.0",
         "info": {"title": "MintRisk", "version": "1.0.0",
                  "contact": {"email": "inviduck@proton.me", "url": base},
-                 "x-guidance": "GET /api/mint-risk?mint=<base58 mint>. Call without payment first: 2 free calls per 10 min per IP, 10/day. After the free tier you get HTTP 402 with a PAYMENT-REQUIRED header (x402 v2, Base, %.2f USDC)" % PRICE_USDC + ". Sign an EIP-3009 USDC authorization, retry with PAYMENT-SIGNATURE base64 JSON, get the full risk JSON. Cheaper compact variants (always x402, no free tier): GET /api/risk?mint=<mint>, /api/holders?mint=<mint>, /api/liquidity?mint=<mint>, /api/dev?mint=<mint>, /api/authority?mint=<mint>, %.2f USDC each. /api/risk returns score/tier/flags/authorities/holders/market; /api/holders returns holder count, top-holder concentration, deployer holdings; /api/liquidity returns liquidity/FDV/volume/organic score/DEX pairs; /api/dev returns deployer address/holdings/mint history; /api/authority returns mint/freeze authority and Token-2022 extensions. Docs: /openapi.json and /.well-known/x402." % BASIC_PRICE_USDC,
+                 "x-guidance": "GET /api/mint-risk?mint=<base58 mint>. Call without payment first: 2 free calls per 10 min per IP, 10/day. After the free tier you get HTTP 402 with a PAYMENT-REQUIRED header (x402 v2, Base, %s USDC)" % pstr(PRICE_USDC) + ". Sign an EIP-3009 USDC authorization, retry with PAYMENT-SIGNATURE base64 JSON, get the full risk JSON. Cheaper compact variants (always x402, no free tier): GET /api/risk?mint=<mint>, /api/holders?mint=<mint>, /api/liquidity?mint=<mint>, /api/dev?mint=<mint>, /api/authority?mint=<mint>, %s USDC each. /api/risk returns score/tier/flags/authorities/holders/market; /api/holders returns holder count, top-holder concentration, deployer holdings; /api/liquidity returns liquidity/FDV/volume/organic score/DEX pairs; /api/dev returns deployer address/holdings/mint history; /api/authority returns mint/freeze authority and Token-2022 extensions. Docs: /openapi.json and /.well-known/x402." % pstr(BASIC_PRICE_USDC),
                  "description": "Solana token risk report in one HTTP GET: mint/freeze authorities, Token-2022 extensions, holders, liquidity, risk score 0-100. Free tier, then x402 USDC on Base."},
         "servers": [{"url": base}],
         "x-discovery": {"ownershipProofs": [PAY_TO]},
@@ -552,7 +555,7 @@ def openapi_doc(base):
                                     "schema": {"type": "string", "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"},
                                     "description": "Solana token mint address (base58)"}],
                     "x-payment-info": {"protocols": ["x402"],
-                                        "price": {"mode": "fixed", "currency": "USD", "amount": "%.2f" % PRICE_USDC}},
+                                        "price": {"mode": "fixed", "currency": "USD", "amount": pstr(PRICE_USDC)}},
                     "security": [{"x402": []}],
                     "responses": {"200": {"description": "Risk report JSON", "content": {"application/json": {"schema": {"type": "object"}}}},
                                   "402": {"description": "Payment required: x402 v2 challenge in PAYMENT-REQUIRED header and body"}},
@@ -566,7 +569,7 @@ def openapi_doc(base):
                                     "schema": {"type": "string", "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"},
                                     "description": "Solana token mint address (base58)"}],
                     "x-payment-info": {"protocols": ["x402"],
-                                        "price": {"mode": "fixed", "currency": "USD", "amount": "%.2f" % BASIC_PRICE_USDC}},
+                                        "price": {"mode": "fixed", "currency": "USD", "amount": pstr(BASIC_PRICE_USDC)}},
                     "security": [{"x402": []}],
                     "responses": {"200": {"description": "Compact risk JSON", "content": {"application/json": {"schema": {"type": "object"}}}},
                                   "402": {"description": "Payment required: x402 v2 challenge (no free tier on this route)"}},
@@ -580,7 +583,7 @@ def openapi_doc(base):
                                     "schema": {"type": "string", "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"},
                                     "description": "Solana token mint address (base58)"}],
                     "x-payment-info": {"protocols": ["x402"],
-                                        "price": {"mode": "fixed", "currency": "USD", "amount": "%.2f" % BASIC_PRICE_USDC}},
+                                        "price": {"mode": "fixed", "currency": "USD", "amount": pstr(BASIC_PRICE_USDC)}},
                     "security": [{"x402": []}],
                     "responses": {"200": {"description": "Holders JSON", "content": {"application/json": {"schema": {"type": "object"}}}},
                                   "402": {"description": "Payment required: x402 v2 challenge (no free tier on this route)"}},
@@ -594,7 +597,7 @@ def openapi_doc(base):
                                     "schema": {"type": "string", "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"},
                                     "description": "Solana token mint address (base58)"}],
                     "x-payment-info": {"protocols": ["x402"],
-                                        "price": {"mode": "fixed", "currency": "USD", "amount": "%.2f" % BASIC_PRICE_USDC}},
+                                        "price": {"mode": "fixed", "currency": "USD", "amount": pstr(BASIC_PRICE_USDC)}},
                     "security": [{"x402": []}],
                     "responses": {"200": {"description": "Liquidity JSON", "content": {"application/json": {"schema": {"type": "object"}}}},
                                   "402": {"description": "Payment required: x402 v2 challenge (no free tier on this route)"}},
@@ -608,7 +611,7 @@ def openapi_doc(base):
                                     "schema": {"type": "string", "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"},
                                     "description": "Solana token mint address (base58)"}],
                     "x-payment-info": {"protocols": ["x402"],
-                                        "price": {"mode": "fixed", "currency": "USD", "amount": "%.2f" % BASIC_PRICE_USDC}},
+                                        "price": {"mode": "fixed", "currency": "USD", "amount": pstr(BASIC_PRICE_USDC)}},
                     "security": [{"x402": []}],
                     "responses": {"200": {"description": "Deployer JSON", "content": {"application/json": {"schema": {"type": "object"}}}},
                                   "402": {"description": "Payment required: x402 v2 challenge (no free tier on this route)"}},
@@ -622,7 +625,7 @@ def openapi_doc(base):
                                     "schema": {"type": "string", "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"},
                                     "description": "Solana token mint address (base58)"}],
                     "x-payment-info": {"protocols": ["x402"],
-                                        "price": {"mode": "fixed", "currency": "USD", "amount": "%.2f" % BASIC_PRICE_USDC}},
+                                        "price": {"mode": "fixed", "currency": "USD", "amount": pstr(BASIC_PRICE_USDC)}},
                     "security": [{"x402": []}],
                     "responses": {"200": {"description": "Authority JSON", "content": {"application/json": {"schema": {"type": "object"}}}},
                                   "402": {"description": "Payment required: x402 v2 challenge (no free tier on this route)"}},
@@ -665,7 +668,7 @@ Facilitator: {fac}. Asset: USDC on Base.
 """
 
 def llms_txt(base):
-    return LLMS.format(base=base, price=("%.2f" % PRICE_USDC), basic=("%.2f" % BASIC_PRICE_USDC), fac=X402_FACILITATOR)
+    return LLMS.format(base=base, price=(pstr(PRICE_USDC)), basic=(pstr(BASIC_PRICE_USDC)), fac=X402_FACILITATOR)
 
 def agent_card(base):
     return {
@@ -755,7 +758,7 @@ class H(BaseHTTPRequestHandler):
                 k, v = part.split("=", 1)
                 q[k] = urllib.parse.unquote(v)
         if path in ("/", "/index.html"):
-            return self._send(200, PAGE.replace("__HOST__", self.headers.get("host", "localhost")).replace("__PAY_TO__", PAY_TO).replace("__PRICE__", ("%.2f" % PRICE_USDC)).replace("__ATOMIC__", X402_AMOUNT),
+            return self._send(200, PAGE.replace("__HOST__", self.headers.get("host", "localhost")).replace("__PAY_TO__", PAY_TO).replace("__PRICE__", (pstr(PRICE_USDC))).replace("__ATOMIC__", X402_AMOUNT),
                               "text/html; charset=utf-8")
         if path == "/healthz":
             return self._json(200, {"ok": True, "price_usdc": PRICE_USDC, "pay_to": PAY_TO,
@@ -811,7 +814,7 @@ class H(BaseHTTPRequestHandler):
                 return self._json(402, {"error": msg, "price_usdc": PRICE_USDC, "pay_to": PAY_TO, "chain": "base"})
             paid_tx = tx
         elif path in ROUTE_PRICE:
-            ch = x402_challenge(base, mint, "payment required (x402): %s costs %.2f USDC" % (path, ROUTE_PRICE[path]), path)
+            ch = x402_challenge(base, mint, "payment required (x402): %s costs %s USDC" % (path, pstr(ROUTE_PRICE[path])), path)
             return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
         else:
             ok, msg = rate_check(ip)
