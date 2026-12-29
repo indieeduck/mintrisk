@@ -9,7 +9,7 @@
 
 No account, no API key, no KYC.
 Free: 2 calls / 10 min / IP, 10 / day.
-Paid: 0.05 USDC on Base, two ways:
+Paid: 0.02 USDC on Base, two ways:
 
 **x402 v2 (for AI agents, automatic):** call the endpoint without payment → `402` with `PAYMENT-REQUIRED`
 (base64 JSON: `eip155:8453`, USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`, `amount` `50000`, `payTo` our wallet).
@@ -26,7 +26,7 @@ Landing page: https://indieeduck.github.io/mintrisk/
 `GET /api/paid?mint=<MINT>&tx=0x<txhash>` — the server verifies the USDC transfer receipt on-chain and burns the hash.
 
 
-## Cheaper endpoints (x402 only, no free tier, 0.01 USDC each)
+## Cheaper endpoints (x402 only, no free tier, 0.005 USDC each)
 
 - `GET /api/risk?mint=<MINT>` — compact report: score, tier, flags, authorities, holder count, top-holders %, market.
 - `GET /api/holders?mint=<MINT>` — holder count, top-holder %, deployer holdings, flags, score.
