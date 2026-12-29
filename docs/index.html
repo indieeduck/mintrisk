@@ -12,7 +12,7 @@ pre{padding:12px;overflow:auto;font-size:13px}code{padding:1px 5px}
 </style></head><body>
 <h1>MintRisk</h1>
 <p>One GET, one verdict on a Solana token: mint/freeze authorities, Token-2022 extensions, holder count, top holders with tags, liquidity, and a risk score 0-100. Built for traders and AI agents that need a decision in a single call.</p>
-<p><span class="badge">no account</span><span class="badge">no KYC</span><span class="badge">USDC on Base</span><span class="badge">0.05 USDC / report</span></p>
+<p><span class="badge">no account</span><span class="badge">no KYC</span><span class="badge">USDC on Base</span><span class="badge">0.02 USDC / report</span></p>
 
 <div class="card">
 <h2>Try it free</h2>
@@ -21,9 +21,9 @@ pre{padding:12px;overflow:auto;font-size:13px}code{padding:1px 5px}
 </div>
 
 <div class="card">
-<h2>Pay per report (0.05 USDC on Base)</h2>
+<h2>Pay per report (0.02 USDC on Base)</h2>
 <p><b>For AI agents — x402 (automatic):</b> call the endpoint with no payment header; you get <code>402</code> with a
-<code>PAYMENT-REQUIRED</code> header (base64 JSON, x402 v2, <code>eip155:8453</code>, 50000 atomic USDC).
+<code>PAYMENT-REQUIRED</code> header (base64 JSON, x402 v2, <code>eip155:8453</code>, 20000 atomic USDC).
 Sign the EIP-3009 authorization and retry the same request with the base64 payload in
 <code>PAYMENT-SIGNATURE</code>. The server verifies and settles through the PayAI facilitator and returns the report with a
 <code>PAYMENT-RESPONSE</code> header (tx hash). No API key, no signup. Any x402 v2 client works.</p>
@@ -31,26 +31,26 @@ Sign the EIP-3009 authorization and retry the same request with the base64 paylo
 curl -H "PAYMENT-SIGNATURE: &lt;base64 PaymentPayload&gt;" "https://mintrisk.tailb50df0.ts.net/api/mint-risk?mint=&lt;MINT&gt;"</pre>
 <p><b>Manual:</b></p>
 <ol>
-<li>Send <b>0.05 USDC</b> on <b>Base</b> to:<br><code>0xfC9b2aDFa0105CB6B3DA8E5EFA51191a2458C008</code></li>
+<li>Send <b>0.02 USDC</b> on <b>Base</b> to:<br><code>0xfC9b2aDFa0105CB6B3DA8E5EFA51191a2458C008</code></li>
 <li>Call the paid endpoint with your tx hash:<br>
 <pre>curl "https://mintrisk.tailb50df0.ts.net/api/paid?mint=&lt;MINT&gt;&amp;tx=0x&lt;TXHASH&gt;"</pre></li>
-<li>One tx = one report. The server checks the on-chain receipt (0.05 USDC to the address above, status success) and burns the hash. No signup, no email.</li>
+<li>One tx = one report. The server checks the on-chain receipt (0.02 USDC to the address above, status success) and burns the hash. No signup, no email.</li>
 </ol>
 <p class="small">Bulk / subscription / other chain? Say hi in the thread where you found this page.</p>
 </div>
 
 <div class="card">
-<h2>Cheaper endpoints — 0.01 USDC each (x402 only)</h2>
+<h2>Cheaper endpoints — 0.005 USDC each (x402 only)</h2>
 <p><code>GET /api/risk?mint=&lt;MINT&gt;</code> — compact: score, tier, flags, authorities, holder count, top-holders %, market.<br>
 <code>GET /api/holders?mint=&lt;MINT&gt;</code> — holder count, top-holder %, deployer holdings, flags, score.<br>
 <code>GET /api/liquidity?mint=&lt;MINT&gt;</code> — liquidity USD, FDV, market cap, 24h volume, organic score, DEX pairs.<br>
 <code>GET /api/dev?mint=&lt;MINT&gt;</code> — deployer address, holdings %, mint history.<br>
 <code>GET /api/authority?mint=&lt;MINT&gt;</code> — mint/freeze authority, Token-2022 extensions.</p>
-<pre>curl "https://mintrisk.tailb50df0.ts.net/api/risk?mint=&lt;MINT&gt;"      # -> 402, 10000 atomic USDC
-curl "https://mintrisk.tailb50df0.ts.net/api/holders?mint=&lt;MINT&gt;"   # -> 402, 10000 atomic USDC
-curl "https://mintrisk.tailb50df0.ts.net/api/liquidity?mint=&lt;MINT&gt;" # -> 402, 10000 atomic USDC
-curl "https://mintrisk.tailb50df0.ts.net/api/dev?mint=&lt;MINT&gt;"       # -> 402, 10000 atomic USDC
-curl "https://mintrisk.tailb50df0.ts.net/api/authority?mint=&lt;MINT&gt;" # -> 402, 10000 atomic USDC</pre>
+<pre>curl "https://mintrisk.tailb50df0.ts.net/api/risk?mint=&lt;MINT&gt;"      # -> 402, 5000 atomic USDC
+curl "https://mintrisk.tailb50df0.ts.net/api/holders?mint=&lt;MINT&gt;"   # -> 402, 5000 atomic USDC
+curl "https://mintrisk.tailb50df0.ts.net/api/liquidity?mint=&lt;MINT&gt;" # -> 402, 5000 atomic USDC
+curl "https://mintrisk.tailb50df0.ts.net/api/dev?mint=&lt;MINT&gt;"       # -> 402, 5000 atomic USDC
+curl "https://mintrisk.tailb50df0.ts.net/api/authority?mint=&lt;MINT&gt;" # -> 402, 5000 atomic USDC</pre>
 <p class="small">Same x402 v2 flow, no free tier on these two routes.</p>
 </div>
 
@@ -67,6 +67,6 @@ curl "https://mintrisk.tailb50df0.ts.net/api/authority?mint=&lt;MINT&gt;" # -> 4
 }</pre>
 
 <h2>Tiếng Việt</h2>
-<p>API trả JSON rủi ro token Solana trong một request: quyền mint/freeze, tập trung ví, top holder kèm tag, thanh khoản, điểm rủi ro 0-100. Gọi thử miễn phí 10 lần/ngày. Trả 0.05 USDC trên Base, tx hash chính là vé — không tài khoản, không KYC.</p>
+<p>API trả JSON rủi ro token Solana trong một request: quyền mint/freeze, tập trung ví, top holder kèm tag, thanh khoản, điểm rủi ro 0-100. Gọi thử miễn phí 10 lần/ngày. Trả 0.02 USDC trên Base, tx hash chính là vé — không tài khoản, không KYC.</p>
 <p class="small">Screen tự động theo heuristic, không phải lời khuyên đầu tư. Nguồn: Solana RPC công khai, GoPlus, DexScreener.</p>
 </body></html>
