@@ -25,7 +25,7 @@ pre{padding:12px;overflow:auto;font-size:13px}code{padding:1px 5px}
 <p><b>For AI agents — x402 (automatic):</b> call the endpoint with no payment header; you get <code>402</code> with a
 <code>PAYMENT-REQUIRED</code> header (base64 JSON, x402 v2, <code>eip155:8453</code>, 50000 atomic USDC).
 Sign the EIP-3009 authorization and retry the same request with the base64 payload in
-<code>PAYMENT-SIGNATURE</code>. The server verifies and settles through Radius facilitator and returns the report with a
+<code>PAYMENT-SIGNATURE</code>. The server verifies and settles through the PayAI facilitator and returns the report with a
 <code>PAYMENT-RESPONSE</code> header (tx hash). No API key, no signup. Any x402 v2 client works.</p>
 <pre>curl "https://mintrisk.tailb50df0.ts.net/api/mint-risk?mint=&lt;MINT&gt;"   # -> 402 + PAYMENT-REQUIRED
 curl -H "PAYMENT-SIGNATURE: &lt;base64 PaymentPayload&gt;" "https://mintrisk.tailb50df0.ts.net/api/mint-risk?mint=&lt;MINT&gt;"</pre>
@@ -37,6 +37,15 @@ curl -H "PAYMENT-SIGNATURE: &lt;base64 PaymentPayload&gt;" "https://mintrisk.tai
 <li>One tx = one report. The server checks the on-chain receipt (0.05 USDC to the address above, status success) and burns the hash. No signup, no email.</li>
 </ol>
 <p class="small">Bulk / subscription / other chain? Say hi in the thread where you found this page.</p>
+</div>
+
+<div class="card">
+<h2>Cheaper endpoints — 0.01 USDC each (x402 only)</h2>
+<p><code>GET /api/risk?mint=&lt;MINT&gt;</code> — compact: score, tier, flags, authorities, holder count, top-holders %, market.<br>
+<code>GET /api/holders?mint=&lt;MINT&gt;</code> — holder count, top-holder %, deployer holdings, flags, score.</p>
+<pre>curl "https://mintrisk.tailb50df0.ts.net/api/risk?mint=&lt;MINT&gt;"      # -> 402, 10000 atomic USDC
+curl "https://mintrisk.tailb50df0.ts.net/api/holders?mint=&lt;MINT&gt;"   # -> 402, 10000 atomic USDC</pre>
+<p class="small">Same x402 v2 flow, no free tier on these two routes.</p>
 </div>
 
 <h2>What you get</h2>
