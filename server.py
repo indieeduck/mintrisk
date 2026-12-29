@@ -210,7 +210,9 @@ def x402_challenge(base, mint, err="PAYMENT-SIGNATURE header required (x402)", p
             if path == "/api/dev" else
             "MintRisk authority: mint/freeze authority, Token-2022 extensions, flags, score"
             if path == "/api/authority" else
-            "MintRisk: Solana token risk JSON (mint/freeze authority, Token-2022 extensions, top holders, liquidity, score 0-100)")
+            "MintRisk: Solana token risk JSON (mint/freeze authority, Token-2022 extensions, top holders, liquidity, score 0-100). "
+            "Cheaper 0.01 USDC slices: /api/risk (score+flags+authorities+holders+market), /api/holders, /api/liquidity, "
+            "/api/dev, /api/authority - same ?mint= query, same x402 flow")
     ch = {
         "x402Version": X402_VERSION,
         "error": err,
