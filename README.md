@@ -30,6 +30,7 @@ Landing page: https://indieeduck.github.io/mintrisk/
 
 - `GET /api/risk?mint=<MINT>` — compact report: score, tier, flags, authorities, holder count, top-holders %, market.
 - `GET /api/holders?mint=<MINT>` — holder count, top-holder %, deployer holdings, flags, score.
+- `GET /api/liquidity?mint=<MINT>` — liquidity USD, FDV, market cap, 24h volume, organic score, DEX pairs.
 
 Both return `402` with a `PAYMENT-REQUIRED` header (`amount` `10000` atomic USDC) until paid via
 `PAYMENT-SIGNATURE`, same x402 v2 flow and facilitator as above. Listed in `/.well-known/x402`, `/openapi.json` and `/llms.txt`.
