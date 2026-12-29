@@ -685,8 +685,23 @@ class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_message(self, fmt, *a):
-        sys.stdout.write("%s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), fmt % a))
+        ts = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        line = fmt % a
+        sys.stdout.write("%s %s\n" % (ts, line))
         sys.stdout.flush()
+        try:
+            m = re.match(r'"(\S+) (\S+) [^"]*" (\d+)', line)
+            ip = (self.headers.get("cf-connecting-ip") or self.headers.get("x-forwarded-for", "").split(",")[0].strip()
+                  or self.client_address[0])
+            raw = m.group(2) if m else ""
+            rec = {"ts": ts, "ip": ip[:64], "ua": (self.headers.get("user-agent") or "")[:160],
+                   "m": m.group(1) if m else "", "path": raw.split("?")[0],
+                   "q": sorted(set(k.split("=")[0] for k in raw.split("?")[1].split("&"))) if "?" in raw else [],
+                   "status": int(m.group(3)) if m else 0}
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "traffic.jsonl"), "a") as f:
+                f.write(json.dumps(rec) + "\n")
+        except Exception:
+            pass
 
     def _send(self, code, body, ctype="application/json", extra=None):
         raw = body.encode() if isinstance(body, str) else body
