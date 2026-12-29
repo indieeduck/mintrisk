@@ -765,6 +765,13 @@ class H(BaseHTTPRequestHandler):
                                     "x402": {"version": X402_VERSION, "network": X402_NETWORK,
                                              "amount": X402_AMOUNT, "asset": X402_ASSET,
                                              "facilitator": X402_FACILITATOR}})
+        if path == "/robots.txt":
+            return self._send(200, "User-agent: *\nAllow: /\nSitemap: https://mintrisk.tailb50df0.ts.net/sitemap.xml\n", "text/plain; charset=utf-8")
+        if path == "/sitemap.xml":
+            b = "https://mintrisk.tailb50df0.ts.net"
+            urls = ["/", "/llms.txt", "/openapi.json", "/.well-known/x402", "/.well-known/agent-card.json", "/.well-known/x402-trust.txt"]
+            body = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join("  <url><loc>" + b + u + "</loc></url>\n" for u in urls) + "</urlset>\n"
+            return self._send(200, body, "application/xml")
         if path in ("/favicon.ico", "/favicon.png"):
             return self._send(200, FAVICON_PNG, "image/png")
         if path == "/favicon.svg":
