@@ -745,9 +745,9 @@ class H(BaseHTTPRequestHandler):
     def _handle(self, path, q):
         mint = (q.get("mint") or "").strip()
         if not BASE58.match(mint):
-            if path == "/api/mint-risk":
+            if path in ROUTE_PRICE:
                 base0 = "https://" + self.headers.get("host", "localhost")
-                ch = x402_challenge(base0, "", "mint query parameter required: pass ?mint=<Solana token mint, base58>")
+                ch = x402_challenge(base0, "", "mint query parameter required: pass ?mint=<Solana token mint, base58>", path)
                 return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
             return self._json(400, {"error": "invalid mint address"})
         ip = (self.headers.get("cf-connecting-ip") or self.headers.get("x-forwarded-for") or self.client_address[0]).split(",")[0].strip()
