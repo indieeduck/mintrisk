@@ -895,6 +895,8 @@ class H(BaseHTTPRequestHandler):
         if path in ("/", "/index.html"):
             return self._send(200, PAGE.replace("__HOST__", self.headers.get("host", "localhost")).replace("__PAY_TO__", PAY_TO).replace("__PRICE__", (pstr(PRICE_USDC))).replace("__ATOMIC__", X402_AMOUNT),
                               "text/html; charset=utf-8")
+        if path == "/mcp":
+            return self._send(405, json.dumps({"error": "MCP endpoint: use POST with JSON-RPC 2.0 (Streamable HTTP); GET stream not offered", "allow": "POST"}), extra={"allow": "POST"})
         if path == "/healthz":
             return self._json(200, {"ok": True, "price_usdc": PRICE_USDC, "pay_to": PAY_TO,
                                     "x402": {"version": X402_VERSION, "network": X402_NETWORK,
