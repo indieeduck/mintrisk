@@ -21,7 +21,7 @@ FAVICON = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect w
 def pstr(x):
     return ("%.3f" % x).rstrip("0").rstrip(".") or "0"
 
-PRICE_USDC = float(os.environ.get("PRICE_USDC", "0.02"))
+PRICE_USDC = float(os.environ.get("PRICE_USDC", "0.005"))
 TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 TOKEN_PROGRAMS = {
     "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA": "spl-token",
@@ -144,7 +144,7 @@ X402_ASSET = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
 X402_PAY_TO = "0xfC9b2aDFa0105CB6B3DA8E5EFA51191a2458C008"
 X402_AMOUNT = str(int(round(PRICE_USDC * 1_000_000)))
 # Cheap basic endpoint: same engine, compact payload, lower price.
-BASIC_PRICE_USDC = float(os.environ.get("BASIC_PRICE_USDC", "0.005"))
+BASIC_PRICE_USDC = float(os.environ.get("BASIC_PRICE_USDC", "0.001"))
 ROUTE_PRICE = {"/api/mint-risk": PRICE_USDC, "/api/risk": BASIC_PRICE_USDC, "/api/holders": BASIC_PRICE_USDC,
                "/api/liquidity": BASIC_PRICE_USDC, "/api/dev": BASIC_PRICE_USDC,
                "/api/authority": BASIC_PRICE_USDC}
@@ -508,17 +508,17 @@ curl -H "PAYMENT-SIGNATURE: &lt;base64 PaymentPayload&gt;" "https://__HOST__/api
 </div>
 
 <div class="card">
-<h2>Cheaper endpoints — 0.005 USDC each (x402 only)</h2>
+<h2>Cheaper endpoints — __BASIC__ USDC each (x402 only)</h2>
 <p><code>GET /api/risk?mint=&lt;MINT&gt;</code> — compact: score, tier, flags, authorities, holder count, top-holders %, market.<br>
 <code>GET /api/holders?mint=&lt;MINT&gt;</code> — holder count, top-holder %, deployer holdings, flags, score.<br>
 <code>GET /api/liquidity?mint=&lt;MINT&gt;</code> — liquidity USD, FDV, market cap, 24h volume, organic score, DEX pairs.<br>
 <code>GET /api/dev?mint=&lt;MINT&gt;</code> — deployer address, holdings %, mint history.<br>
 <code>GET /api/authority?mint=&lt;MINT&gt;</code> — mint/freeze authority, Token-2022 extensions.</p>
-<pre>curl "https://__HOST__/api/risk?mint=&lt;MINT&gt;"      # -> 402, 5000 atomic USDC
-curl "https://__HOST__/api/holders?mint=&lt;MINT&gt;"   # -> 402, 5000 atomic USDC
-curl "https://__HOST__/api/liquidity?mint=&lt;MINT&gt;" # -> 402, 5000 atomic USDC
-curl "https://__HOST__/api/dev?mint=&lt;MINT&gt;"       # -> 402, 5000 atomic USDC
-curl "https://__HOST__/api/authority?mint=&lt;MINT&gt;" # -> 402, 5000 atomic USDC</pre>
+<pre>curl "https://__HOST__/api/risk?mint=&lt;MINT&gt;"      # -> 402, cheap slice
+curl "https://__HOST__/api/holders?mint=&lt;MINT&gt;"   # -> 402, cheap slice
+curl "https://__HOST__/api/liquidity?mint=&lt;MINT&gt;" # -> 402, cheap slice
+curl "https://__HOST__/api/dev?mint=&lt;MINT&gt;"       # -> 402, cheap slice
+curl "https://__HOST__/api/authority?mint=&lt;MINT&gt;" # -> 402, cheap slice</pre>
 <p class="small">Same x402 v2 flow, no free tier on these two routes.</p>
 </div>
 
@@ -664,6 +664,7 @@ fetch the report with an x402 HTTP client.
 Free: 2 calls / 10 min / IP, 10 per day.
 After that: HTTP 402 with PAYMENT-REQUIRED header (x402 v2, Base, {price} USDC per report, EIP-3009).
 Compact /api/risk: {basic} USDC per call, x402 only (no free tier).
+Wholesale / white-label / prepaid packs: email inviduck@proton.me (volume from ~$0.001/call).
 Facilitator: {fac}. Asset: USDC on Base.
 
 ## Discovery
@@ -682,7 +683,7 @@ def llms_txt(base):
 def agent_card(base):
     return {
         "name": "MintRisk",
-        "description": "Solana token risk JSON: mint/freeze authority, Token-2022 extensions, holders, liquidity, risk score 0-100. Free tier 2 calls/10 min, 10/day per IP on /api/mint-risk; then 0.02 USDC per call (0.005 USDC slices) in USDC on Base via x402.",
+        "description": "Solana token risk JSON: mint/freeze authority, Token-2022 extensions, holders, liquidity, risk score 0-100. Free tier 2 calls/10 min, 10/day per IP on /api/mint-risk; then %s USDC per call (%s USDC slices) in USDC on Base via x402." % (pstr(PRICE_USDC), pstr(BASIC_PRICE_USDC)),
         "url": base,
         "version": "1.0.0",
         "protocols": ["x402"],
@@ -702,7 +703,7 @@ INFO_PAGES = {
 mint: risk score 0-100, tier, flags, mint/freeze authorities, Token-2022 extensions, holder count, top-holder concentration,
 liquidity/market data and deployer history.</p>
 <p>No account, no KYC, no subscription. Calls are paid in USDC on Base via x402 (HTTP 402 + PAYMENT-REQUIRED header).
-The main endpoint has a free tier: 2 calls per 10 minutes per IP, 10 per day. Cheaper 0.005 USDC slices: /api/risk,
+The main endpoint has a free tier: 2 calls per 10 minutes per IP, 10 per day. Cheaper 0.001 USDC slices: /api/risk,
 /api/holders, /api/liquidity, /api/dev, /api/authority.</p>
 <p>Data sources: public Solana RPC (mint account, token accounts) and GoPlus token security. Results are informational
 signals derived from public on-chain data, not financial advice.</p>
@@ -745,12 +746,12 @@ MCP_TOOL = {
     "name": "mint_risk",
     "description": ("Solana token risk report: risk score 0-100, flags, mint/freeze authority, Token-2022 extensions, "
                     "holder concentration, liquidity, deployer history. Paid per call in USDC on Base via x402 "
-                    "(0.02 USDC full report, 0.005 USDC slices); free tier 2 calls/10 min per IP on the full report. "
-                    "Returns the x402 payment terms for the requested URL; fetch the report with an x402 HTTP client."),
+                    "(%s USDC full report, %s USDC slices); free tier 2 calls/10 min per IP on the full report. "
+                    "Returns the x402 payment terms for the requested URL; fetch the report with an x402 HTTP client." % (pstr(PRICE_USDC), pstr(BASIC_PRICE_USDC))),
     "inputSchema": {"type": "object",
                     "properties": {"mint": {"type": "string", "description": "Solana token mint address (base58)"},
                                    "slice": {"type": "string", "enum": ["full", "risk", "holders", "liquidity", "dev", "authority"],
-                                             "description": "full = /api/mint-risk (0.02 USDC); others are 0.005 USDC slices",
+                                             "description": "full = /api/mint-risk (%s USDC); others are %s USDC slices" % (pstr(PRICE_USDC), pstr(BASIC_PRICE_USDC)),
                                              "default": "full"}},
                     "required": ["mint"]},
 }
@@ -893,7 +894,7 @@ class H(BaseHTTPRequestHandler):
                 k, v = part.split("=", 1)
                 q[k] = urllib.parse.unquote(v)
         if path in ("/", "/index.html"):
-            return self._send(200, PAGE.replace("__HOST__", self.headers.get("host", "localhost")).replace("__PAY_TO__", PAY_TO).replace("__PRICE__", (pstr(PRICE_USDC))).replace("__ATOMIC__", X402_AMOUNT),
+            return self._send(200, PAGE.replace("__HOST__", self.headers.get("host", "localhost")).replace("__PAY_TO__", PAY_TO).replace("__PRICE__", pstr(PRICE_USDC)).replace("__BASIC__", pstr(BASIC_PRICE_USDC)).replace("__ATOMIC__", X402_AMOUNT),
                               "text/html; charset=utf-8")
         if path == "/mcp":
             return self._send(405, json.dumps({"error": "MCP endpoint: use POST with JSON-RPC 2.0 (Streamable HTTP); GET stream not offered", "allow": "POST"}), extra={"allow": "POST"})
@@ -951,7 +952,7 @@ class H(BaseHTTPRequestHandler):
                 return self._json(400, {"error": "invalid mint address"})
             ch = x402_challenge(base0, "", "mint query parameter required: pass ?mint=<Solana token mint, base58>", path)
             ch["example"] = "%s/api/mint-risk?mint=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263" % base0
-            ch["free_tier"] = "2 calls / 10 min per IP, 10/day on /api/mint-risk (no payment); after that 0.02 USDC per call on Base via x402"
+            ch["free_tier"] = "2 calls / 10 min per IP, 10/day on /api/mint-risk (no payment); after that %s USDC per call on Base via x402" % pstr(PRICE_USDC)
             ch["mint_you_sent"] = mint or None
             ch["docs"] = base0 + "/llms.txt"
             return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
