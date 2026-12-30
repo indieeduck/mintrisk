@@ -795,10 +795,16 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
     def do_OPTIONS(self):
+        path = self.path.partition("?")[0]
         self.send_response(204)
         self.send_header("access-control-allow-origin", "*")
-        self.send_header("access-control-allow-methods", "GET, HEAD, OPTIONS")
-        self.send_header("access-control-allow-headers", "PAYMENT-SIGNATURE, X-PAYMENT, content-type, authorization")
+        if path == "/mcp":
+            self.send_header("access-control-allow-methods", "POST, OPTIONS")
+            self.send_header("access-control-allow-headers", "content-type, mcp-protocol-version, mcp-session-id, authorization, PAYMENT-SIGNATURE, X-PAYMENT")
+            self.send_header("allow", "POST, OPTIONS")
+        else:
+            self.send_header("access-control-allow-methods", "GET, HEAD, OPTIONS")
+            self.send_header("access-control-allow-headers", "PAYMENT-SIGNATURE, X-PAYMENT, content-type, authorization")
         self.send_header("access-control-max-age", "86400")
         self.send_header("content-length", "0")
         self.end_headers()
