@@ -846,10 +846,26 @@ class H(BaseHTTPRequestHandler):
                            "example": {"mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", "slice": "full"}}
                 res = {"isError": True, "content": [{"type": "text", "text": json.dumps(payload)}]}
                 return self._json(200, {"jsonrpc": "2.0", "id": rid, "result": res})
+            if rpath == "/api/mint-risk":
+                ip = (self.headers.get("cf-connecting-ip") or self.headers.get("x-forwarded-for") or self.client_address[0]).split(",")[0].strip()
+                okf, msgf = rate_check(ip)
+                if okf:
+                    if not CONC.acquire(blocking=False):
+                        return self._json(200, {"jsonrpc": "2.0", "id": rid, "result": {"isError": True, "content": [{"type": "text", "text": json.dumps({"error": "busy, retry in a few seconds"})}]}})
+                    try:
+                        rep, err = analyze(mint)
+                        if err:
+                            return self._json(200, {"jsonrpc": "2.0", "id": rid, "result": {"isError": True, "content": [{"type": "text", "text": json.dumps({"error": err})}]}})
+                        rep["free_call"] = {"per_window": FREE_PER_WINDOW, "window_sec": FREE_WINDOW, "daily": FREE_DAILY, "via": "mcp"}
+                        return self._json(200, {"jsonrpc": "2.0", "id": rid, "result": {"content": [{"type": "text", "text": json.dumps(rep)}]}})
+                    except RuntimeError as e:
+                        return self._json(200, {"jsonrpc": "2.0", "id": rid, "result": {"isError": True, "content": [{"type": "text", "text": json.dumps({"error": str(e)})}]}})
+                    finally:
+                        CONC.release()
             ch = x402_challenge(base, mint, "payment required (x402): %s costs %s USDC" % (rpath, pstr(ROUTE_PRICE.get(rpath, PRICE_USDC))), rpath)
-            ch["mcp_note"] = ("MCP tools/call does not carry the x402 payment header. To fetch the report, call the HTTP endpoint "
-                              "with an x402 client: GET %s%s?mint=%s with PAYMENT-SIGNATURE. Free tier: 2 calls/10 min, 10/day."
-                              % (base, rpath, mint))
+            ch["mcp_note"] = ("MCP tools/call does not carry the x402 payment header. Free tier (2 calls/10 min, 10/day per IP) "
+                              "is available through tools/call for slice=full; after that, or for 0.005 USDC slices, fetch "
+                              "%s%s?mint=%s with an x402 HTTP client (PAYMENT-SIGNATURE)." % (base, rpath, mint))
             return self._json(200, {"jsonrpc": "2.0", "id": rid, "result": {
                 "content": [{"type": "text", "text": json.dumps(ch)}]}})
         return self._json(200, {"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": "method not found: %s" % method}})
