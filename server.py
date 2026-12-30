@@ -688,6 +688,52 @@ def agent_card(base):
         "defaultOutputModes": ["application/json"],
     }
 
+INFO_PAGES = {
+    "/about": """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>About MintRisk</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
+<h1>About MintRisk</h1>
+<p>MintRisk is a pay-per-call Solana token risk API for traders and AI agents. One GET returns a JSON verdict on a token
+mint: risk score 0-100, tier, flags, mint/freeze authorities, Token-2022 extensions, holder count, top-holder concentration,
+liquidity/market data and deployer history.</p>
+<p>No account, no KYC, no subscription. Calls are paid in USDC on Base via x402 (HTTP 402 + PAYMENT-REQUIRED header).
+The main endpoint has a free tier: 2 calls per 10 minutes per IP, 10 per day. Cheaper 0.005 USDC slices: /api/risk,
+/api/holders, /api/liquidity, /api/dev, /api/authority.</p>
+<p>Data sources: public Solana RPC (mint account, token accounts) and GoPlus token security. Results are informational
+signals derived from public on-chain data, not financial advice.</p>
+<p>Endpoints and schemas: <a href="/openapi.json">/openapi.json</a> - <a href="/llms.txt">/llms.txt</a>.
+Source and changelog: <a href="https://github.com/indieeduck/mintrisk">github.com/indieeduck/mintrisk</a>.
+Operator: independent developer (indieeduck). Contact: <a href="/contact">/contact</a>.</p>
+</body></html>""",
+    "/contact": """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Contact MintRisk</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
+<h1>Contact</h1>
+<p>Email: <a href="mailto:inviduck@proton.me">inviduck@proton.me</a></p>
+<p>GitHub issues: <a href="https://github.com/indieeduck/mintrisk/issues">github.com/indieeduck/mintrisk/issues</a></p>
+<p>Owner and operator of this API: indieeduck (independent developer).</p>
+<p>For bugs, billing questions about an x402 call, data corrections or listing requests, email with the mint address and
+the UTC time of the request. Typical reply within 1-2 business days.</p>
+<p>Security reports: see <a href="/.well-known/security.txt">/.well-known/security.txt</a>.</p>
+</body></html>""",
+    "/privacy": """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Privacy</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
+<h1>Privacy</h1>
+<p>No account, no cookies, no tracking scripts. Requests are logged with IP address, user agent, path, status code and
+timestamp for rate limiting, abuse prevention and traffic analytics. Logs are kept on the operator's server and are not sold
+or shared, except as needed to comply with law.</p>
+<p>Payment data is on-chain (Base): the paying wallet address and transaction hash are public on the blockchain.</p>
+<p>Contact for deletion requests: <a href="mailto:inviduck@proton.me">inviduck@proton.me</a>.</p>
+</body></html>""",
+    "/terms": """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Terms</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
+<h1>Terms of use</h1>
+<p>MintRisk provides JSON risk signals derived from public on-chain data and third-party security data. Output is provided
+"as is", without warranty of any kind, and is informational only - it is not financial, investment or legal advice.</p>
+<p>Paid calls are prepaid per request (x402, USDC on Base); there is no subscription. A request is charged once and the
+payment transaction is single-use. If a paid call fails to return a report after settlement, email
+<a href="mailto:inviduck@proton.me">inviduck@proton.me</a> with the transaction hash for a refund.</p>
+<p>Fair use: the free tier is 2 calls per 10 minutes per IP and 10 per day. Automated abuse may be rate-limited.</p>
+<p>Contact: <a href="/contact">/contact</a>.</p>
+</body></html>""",
+    "/.well-known/security.txt": "Contact: mailto:inviduck@proton.me\nExpires: 2027-12-31T00:00:00.000Z\nPreferred-Languages: en\nCanonical: https://mintrisk.tailb50df0.ts.net/.well-known/security.txt\nPolicy: https://mintrisk.tailb50df0.ts.net/about\n",
+}
+
+
 class H(BaseHTTPRequestHandler):
     server_version = "MintRisk/1.0"
     protocol_version = "HTTP/1.1"
@@ -753,6 +799,7 @@ class H(BaseHTTPRequestHandler):
     def _json(self, code, obj):
         self._send(code, json.dumps(obj, indent=1))
 
+    
     def do_GET(self):
         path, _, qs = self.path.partition("?")
         q = {}
@@ -768,6 +815,9 @@ class H(BaseHTTPRequestHandler):
                                     "x402": {"version": X402_VERSION, "network": X402_NETWORK,
                                              "amount": X402_AMOUNT, "asset": X402_ASSET,
                                              "facilitator": X402_FACILITATOR}})
+        if path in INFO_PAGES:
+            body = INFO_PAGES[path].replace("__HOST__", "https://" + self.headers.get("host", "localhost")).replace("__PRICE__", pstr(PRICE_USDC))
+            return self._send(200, body, ("text/plain; charset=utf-8" if path.endswith(".txt") else "text/html; charset=utf-8"))
         if path == "/robots.txt":
             return self._send(200, "User-agent: *\nAllow: /\nSitemap: https://mintrisk.tailb50df0.ts.net/sitemap.xml\n", "text/plain; charset=utf-8")
         if path == "/sitemap.xml":
