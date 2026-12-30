@@ -214,8 +214,8 @@ def x402_challenge(base, mint, err="PAYMENT-SIGNATURE header required (x402)", p
             "MintRisk authority: mint/freeze authority, Token-2022 extensions, flags, score"
             if path == "/api/authority" else
             "MintRisk: Solana token risk JSON (mint/freeze authority, Token-2022 extensions, top holders, liquidity, score 0-100). "
-            "Cheaper 0.005 USDC slices: /api/risk (score+flags+authorities+holders+market), /api/holders, /api/liquidity, "
-            "/api/dev, /api/authority - same ?mint= query, same x402 flow")
+            "Cheaper %s USDC slices: /api/risk (score+flags+authorities+holders+market), /api/holders, /api/liquidity, "
+            "/api/dev, /api/authority - same ?mint= query, same x402 flow" % pstr(BASIC_PRICE_USDC))
     ch = {
         "x402Version": X402_VERSION,
         "error": err,
@@ -871,8 +871,8 @@ class H(BaseHTTPRequestHandler):
                         CONC.release()
             ch = x402_challenge(base, mint, "payment required (x402): %s costs %s USDC" % (rpath, pstr(ROUTE_PRICE.get(rpath, PRICE_USDC))), rpath)
             ch["mcp_note"] = ("MCP tools/call does not carry the x402 payment header. Free tier (2 calls/10 min, 10/day per IP) "
-                              "is available through tools/call for slice=full; after that, or for 0.005 USDC slices, fetch "
-                              "%s%s?mint=%s with an x402 HTTP client (PAYMENT-SIGNATURE)." % (base, rpath, mint))
+                              "is available through tools/call for slice=full; after that, or for %s USDC slices, fetch "
+                              "%s%s?mint=%s with an x402 HTTP client (PAYMENT-SIGNATURE)." % (pstr(BASIC_PRICE_USDC), base, rpath, mint))
             return self._json(200, {"jsonrpc": "2.0", "id": rid, "result": {
                 "content": [{"type": "text", "text": json.dumps(ch)}]}})
         return self._json(200, {"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": "method not found: %s" % method}})
