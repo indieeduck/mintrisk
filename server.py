@@ -654,6 +654,12 @@ GET {base}/api/liquidity?mint=<base58 Solana mint>   (liquidity/FDV/volume + DEX
 GET {base}/api/dev?mint=<base58 Solana mint>         (deployer holdings + mint history, cheaper, x402 only)
 GET {base}/api/authority?mint=<base58 Solana mint>   (mint/freeze authority + Token-2022 extensions, x402 only)
 
+## MCP
+POST {base}/mcp  (JSON-RPC 2.0, MCP Streamable HTTP: initialize, tools/list, tools/call)
+Tool `mint_risk` with arguments {{"mint": "<base58>", "slice": "full|risk|holders|liquidity|dev|authority"}}.
+tools/call returns the x402 payment terms for the matching HTTP URL (MCP calls do not carry the payment header);
+fetch the report with an x402 HTTP client.
+
 ## Pricing
 Free: 2 calls / 10 min / IP, 10 per day.
 After that: HTTP 402 with PAYMENT-REQUIRED header (x402 v2, Base, {price} USDC per report, EIP-3009).
@@ -680,6 +686,7 @@ def agent_card(base):
         "url": base,
         "version": "1.0.0",
         "protocols": ["x402"],
+        "mcp": {"transport": "streamable-http", "endpoint": base + "/mcp", "tool": "mint_risk"},
         "capabilities": {"streaming": False, "pushNotifications": False},
         "skills": [{"id": "mint-risk", "name": "Solana token risk report",
                     "description": "GET /api/mint-risk?mint=<mint> returns a JSON risk report for a Solana token.",
@@ -734,6 +741,20 @@ payment transaction is single-use. If a paid call fails to return a report after
 }
 
 
+MCP_TOOL = {
+    "name": "mint_risk",
+    "description": ("Solana token risk report: risk score 0-100, flags, mint/freeze authority, Token-2022 extensions, "
+                    "holder concentration, liquidity, deployer history. Paid per call in USDC on Base via x402 "
+                    "(0.02 USDC full report, 0.005 USDC slices); free tier 2 calls/10 min per IP on the full report. "
+                    "Returns the x402 payment terms for the requested URL; fetch the report with an x402 HTTP client."),
+    "inputSchema": {"type": "object",
+                    "properties": {"mint": {"type": "string", "description": "Solana token mint address (base58)"},
+                                   "slice": {"type": "string", "enum": ["full", "risk", "holders", "liquidity", "dev", "authority"],
+                                             "description": "full = /api/mint-risk (0.02 USDC); others are 0.005 USDC slices",
+                                             "default": "full"}},
+                    "required": ["mint"]},
+}
+
 class H(BaseHTTPRequestHandler):
     server_version = "MintRisk/1.0"
     protocol_version = "HTTP/1.1"
@@ -784,7 +805,55 @@ class H(BaseHTTPRequestHandler):
     def _method_not_allowed(self):
         self._send(405, json.dumps({"error": "method not allowed; use GET"}), extra={"allow": "GET, HEAD, OPTIONS"})
 
-    do_POST = _method_not_allowed
+    def do_POST(self):
+        path, _, _ = self.path.partition("?")
+        if path != "/mcp":
+            return self._method_not_allowed()
+        try:
+            n = int(self.headers.get("content-length") or 0)
+        except ValueError:
+            n = 0
+        raw = self.rfile.read(min(max(n, 0), 65536)) if n else b""
+        try:
+            req = json.loads((raw or b"{}").decode("utf-8", "replace"))
+        except Exception:
+            return self._json(400, {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}})
+        if isinstance(req, list):
+            req = req[0] if req else {}
+        rid = req.get("id")
+        method = req.get("method") or ""
+        if method == "initialize":
+            return self._json(200, {"jsonrpc": "2.0", "id": rid, "result": {
+                "protocolVersion": "2025-06-18", "capabilities": {"tools": {}},
+                "serverInfo": {"name": "mintrisk", "version": "1.0",
+                               "description": "Solana token risk JSON (x402, USDC on Base)"}}})
+        if method in ("notifications/initialized", "notifications/cancelled"):
+            return self._send(202, "", "application/json")
+        if method == "ping":
+            return self._json(200, {"jsonrpc": "2.0", "id": rid, "result": {}})
+        if method == "tools/list":
+            return self._json(200, {"jsonrpc": "2.0", "id": rid, "result": {"tools": [MCP_TOOL]}})
+        if method == "tools/call":
+            params = req.get("params") or {}
+            args = params.get("arguments") or {}
+            mint = str(args.get("mint") or "").strip()
+            slice_ = str(args.get("slice") or "full").strip().lower()
+            base = "https://" + self.headers.get("host", "localhost")
+            rpath = {"full": "/api/mint-risk", "risk": "/api/risk", "holders": "/api/holders",
+                     "liquidity": "/api/liquidity", "dev": "/api/dev", "authority": "/api/authority"}.get(slice_, "/api/mint-risk")
+            if not BASE58.match(mint):
+                payload = {"error": "mint argument required: pass a Solana token mint (base58)",
+                           "example": {"mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", "slice": "full"}}
+                res = {"isError": True, "content": [{"type": "text", "text": json.dumps(payload)}]}
+                return self._json(200, {"jsonrpc": "2.0", "id": rid, "result": res})
+            ch = x402_challenge(base, mint, "payment required (x402): %s costs %s USDC" % (rpath, pstr(ROUTE_PRICE.get(rpath, PRICE_USDC))), rpath)
+            ch["mcp_note"] = ("MCP tools/call does not carry the x402 payment header. To fetch the report, call the HTTP endpoint "
+                              "with an x402 client: GET %s%s?mint=%s with PAYMENT-SIGNATURE. Free tier: 2 calls/10 min, 10/day."
+                              % (base, rpath, mint))
+            return self._json(200, {"jsonrpc": "2.0", "id": rid, "result": {
+                "content": [{"type": "text", "text": json.dumps(ch)}]}})
+        return self._json(200, {"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": "method not found: %s" % method}})
+
     do_PUT = _method_not_allowed
     do_PATCH = _method_not_allowed
     do_DELETE = _method_not_allowed
