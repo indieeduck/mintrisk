@@ -810,15 +810,14 @@ class H(BaseHTTPRequestHandler):
         mint = (q.get("mint") or "").strip()
         if not BASE58.match(mint):
             base0 = "https://" + self.headers.get("host", "localhost")
-            return self._json(400, {
-                "error": "mint query parameter required: pass ?mint=<Solana token mint, base58>",
-                "example": "%s/api/mint-risk?mint=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263" % base0,
-                "mint_you_sent": mint or None,
-                "free_tier": "2 calls / 10 min per IP, 10/day on /api/mint-risk (no payment); after that 0.02 USDC per call on Base via x402",
-                "paid_slices_usdc": {"/api/risk": 0.005, "/api/holders": 0.005, "/api/liquidity": 0.005, "/api/dev": 0.005, "/api/authority": 0.005},
-                "docs": base0 + "/llms.txt",
-                "openapi": base0 + "/openapi.json",
-            })
+            if path not in ROUTE_PRICE:
+                return self._json(400, {"error": "invalid mint address"})
+            ch = x402_challenge(base0, "", "mint query parameter required: pass ?mint=<Solana token mint, base58>", path)
+            ch["example"] = "%s/api/mint-risk?mint=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263" % base0
+            ch["free_tier"] = "2 calls / 10 min per IP, 10/day on /api/mint-risk (no payment); after that 0.02 USDC per call on Base via x402"
+            ch["mint_you_sent"] = mint or None
+            ch["docs"] = base0 + "/llms.txt"
+            return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
         ip = (self.headers.get("cf-connecting-ip") or self.headers.get("x-forwarded-for") or self.client_address[0]).split(",")[0].strip()
         host = self.headers.get("host", "localhost")
         base = "https://" + host
