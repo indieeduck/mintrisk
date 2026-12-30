@@ -682,7 +682,7 @@ def llms_txt(base):
 def agent_card(base):
     return {
         "name": "MintRisk",
-        "description": "Solana token risk JSON: mint/freeze authority, Token-2022 extensions, holders, liquidity, risk score 0-100.",
+        "description": "Solana token risk JSON: mint/freeze authority, Token-2022 extensions, holders, liquidity, risk score 0-100. Free tier 2 calls/10 min, 10/day per IP on /api/mint-risk; then 0.02 USDC per call (0.005 USDC slices) in USDC on Base via x402.",
         "url": base,
         "version": "1.0.0",
         "protocols": ["x402"],
