@@ -756,6 +756,36 @@ MCP_TOOL = {
                     "required": ["mint"]},
 }
 
+def ard_manifest(base):
+    return {
+        "@context": "https://agenticresourcediscovery.org/context/v1",
+        "specVersion": "1.0",
+        "host": {"identifier": base, "displayName": "MintRisk", "trustManifest": {"identity": base, "identityType": "https"}},
+        "entries": [
+            {"identifier": "urn:air:mintrisk:api:mintrisk-openapi",
+             "displayName": "MintRisk - Solana token risk API (x402)",
+             "type": "application/vnd.oai.openapi+json",
+             "url": base + "/openapi.json",
+             "description": "Solana token risk JSON: mint/freeze authority, Token-2022 extensions, top holders, liquidity, dev holdings, risk score 0-100. Free tier 2 calls/10 min, 10/day per IP on /api/mint-risk; then 0.005 USDC per report (0.001 USDC per slice) via x402 on Base.",
+             "tags": ["x402", "solana", "token-risk", "api", "defi"],
+             "capabilities": ["mint-risk", "holders", "liquidity", "authority", "dev"],
+             "representativeQueries": ["is this Solana token safe", "check mint authority of Dev...", "who holds most of this token", "Solana rug pull check API"]},
+            {"identifier": "urn:air:mintrisk:mcp:mint-risk",
+             "displayName": "MintRisk MCP (mint_risk tool)",
+             "type": "application/agent-card+json",
+             "url": base + "/.well-known/agent-card.json",
+             "description": "MCP Streamable HTTP endpoint POST /mcp with tool mint_risk {mint, slice}. Free tier 2 calls/10 min, 10/day per IP for slice=full; 0.001 USDC per slice via x402.",
+             "tags": ["mcp", "x402", "solana", "token-risk"],
+             "capabilities": ["mint_risk"],
+             "representativeQueries": ["run mint_risk on this Solana mint", "Solana token risk score via MCP"]},
+            {"identifier": "urn:air:mintrisk:x402:mintrisk",
+             "displayName": "MintRisk x402 resources",
+             "type": "application/json",
+             "url": base + "/.well-known/x402",
+             "description": "x402 v2 payment discovery document: 6 paid resources on eip155:8453 (Base) in USDC, payTo 0xfc9b2adfa0105cb6b3da8e5efa51191a2458c008.",
+             "tags": ["x402", "payments"]}
+        ]}
+
 class H(BaseHTTPRequestHandler):
     server_version = "MintRisk/1.0"
     protocol_version = "HTTP/1.1"
@@ -916,7 +946,7 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, "User-agent: *\nAllow: /\nSitemap: https://mintrisk.tailb50df0.ts.net/sitemap.xml\n", "text/plain; charset=utf-8")
         if path == "/sitemap.xml":
             b = "https://mintrisk.tailb50df0.ts.net"
-            urls = ["/", "/llms.txt", "/openapi.json", "/.well-known/x402", "/.well-known/agent-card.json", "/.well-known/x402-trust.txt"]
+            urls = ["/", "/llms.txt", "/openapi.json", "/.well-known/x402", "/.well-known/agent-card.json", "/.well-known/x402-trust.txt", "/.well-known/ard.json"]
             body = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join("  <url><loc>" + b + u + "</loc></url>\n" for u in urls) + "</urlset>\n"
             return self._send(200, body, "application/xml")
         if path in ("/favicon.ico", "/favicon.png"):
@@ -927,6 +957,8 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, llms_txt("https://" + self.headers.get("host", "localhost")), "text/plain; charset=utf-8")
         if path == "/.well-known/agent-card.json":
             return self._json(200, agent_card("https://" + self.headers.get("host", "localhost")))
+        if path in ("/.well-known/ard.json", "/.well-known/ai-catalog.json"):
+            return self._json(200, ard_manifest("https://" + self.headers.get("host", "localhost")))
         if path == "/openapi.json":
             return self._json(200, openapi_doc("https://" + self.headers.get("host", "localhost")))
         if path in ("/.well-known/x402", "/.well-known/x402.json"):
