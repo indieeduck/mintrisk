@@ -790,6 +790,12 @@ class H(BaseHTTPRequestHandler):
             return self._json(200, {"version": 1, "resources": [base0 + "/api/mint-risk", base0 + "/api/risk", base0 + "/api/holders", base0 + "/api/liquidity", base0 + "/api/dev", base0 + "/api/authority"],
                                     "ownershipProofs": [PAY_TO],
                                     "instructions": "MintRisk: Solana token risk JSON. GET /api/mint-risk?mint=<mint>. Free tier then x402 USDC on Base."})
+        if path == "/.well-known/402index-verify.txt":
+            try:
+                with open(os.path.join(STATE_DIR, "402index-verify.txt")) as f:
+                    return self._send(200, f.read(), "text/plain; charset=utf-8")
+            except OSError:
+                return self._json(404, {"error": "not found"})
         if path == "/.well-known/x402-trust.txt":
             try:
                 with open(os.path.join(STATE_DIR, "x402-trust.txt")) as f:
