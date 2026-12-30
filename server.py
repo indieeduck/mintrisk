@@ -783,7 +783,9 @@ def ard_manifest(base):
              "type": "application/json",
              "url": base + "/.well-known/x402",
              "description": "x402 v2 payment discovery document: 6 paid resources on eip155:8453 (Base) in USDC, payTo 0xfc9b2adfa0105cb6b3da8e5efa51191a2458c008.",
-             "tags": ["x402", "payments"]}
+             "tags": ["x402", "payments", "base", "usdc"],
+             "capabilities": ["x402-resources", "payment-discovery"],
+             "representativeQueries": ["which x402 endpoints accept USDC on Base", "Solana token risk API that accepts x402 payments", "find paid x402 API for token risk score"]}
         ]}
 
 class H(BaseHTTPRequestHandler):
