@@ -839,7 +839,7 @@ class H(BaseHTTPRequestHandler):
             if not ok:
                 return self._json(402, {"error": msg, "price_usdc": PRICE_USDC, "pay_to": PAY_TO, "chain": "base"})
             paid_tx = tx
-        elif path in ROUTE_PRICE:
+        elif path in ROUTE_PRICE and path != "/api/mint-risk":
             ch = x402_challenge(base, mint, "payment required (x402): %s costs %s USDC" % (path, pstr(ROUTE_PRICE[path])), path)
             return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
         else:
