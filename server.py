@@ -1034,13 +1034,13 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path, _, _ = self.path.partition("?")
-        if path != "/mcp":
-            return self._method_not_allowed()
         try:
             n = int(self.headers.get("content-length") or 0)
         except ValueError:
             n = 0
         raw = self.rfile.read(min(max(n, 0), 65536)) if n else b""
+        if path != "/mcp":
+            return self._method_not_allowed()
         try:
             req = json.loads((raw or b"{}").decode("utf-8", "replace"))
         except Exception:
