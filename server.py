@@ -1166,6 +1166,9 @@ class H(BaseHTTPRequestHandler):
             return self._json(200, agent_card(self._pub_base()))
         if path == "/mcp.json":
             return self._json(200, mcp_manifest(self._pub_base()))
+        if path == "/mcp/.well-known/glama.json":
+            return self._json(200, {"$schema": "https://glama.ai/mcp/schemas/connector.json",
+                                    "claim": "glama_claim_cPFt53drK0SYVxqlNWZZGh4pABz044qE"})
         if path in ("/.well-known/ard.json", "/.well-known/ai-catalog.json"):
             return self._json(200, ard_manifest(self._pub_base()))
         if path == "/openapi.json":
