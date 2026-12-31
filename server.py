@@ -840,8 +840,8 @@ class H(BaseHTTPRequestHandler):
         sys.stdout.flush()
         try:
             m = re.match(r'"(\S+) (\S+) [^"]*" (\d+)', line)
-            ip = (self.headers.get("cf-connecting-ip") or self.headers.get("x-forwarded-for", "").split(",")[0].strip()
-                  or self.client_address[0])
+            ip = (self.headers.get("x-nf-client-connection-ip") or self.headers.get("cf-connecting-ip")
+                  or self.headers.get("x-forwarded-for", "").split(",")[0].strip() or self.client_address[0])
             raw = m.group(2) if m else ""
             rec = {"ts": ts, "ip": ip[:64], "ua": (self.headers.get("user-agent") or "")[:160],
                    "m": m.group(1) if m else "", "path": raw.split("?")[0],
