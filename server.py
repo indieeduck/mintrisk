@@ -10,6 +10,7 @@ import base64, json, os, re, sys, time, threading, urllib.request, urllib.error,
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(os.environ.get("PORT", "8791"))
+PUBLIC_BASE = os.environ.get("PUBLIC_BASE", "").rstrip("/")
 SOL_RPC = os.environ.get("SOL_RPC", "https://api.mainnet-beta.solana.com")
 BASE_RPC = os.environ.get("BASE_RPC", "https://mainnet.base.org")
 JUP = os.environ.get("JUP", "https://lite-api.jup.ag/tokens/v2/search?query=")
@@ -821,6 +822,14 @@ def ard_manifest(base):
         ]}
 
 class H(BaseHTTPRequestHandler):
+    def _pub_host(self):
+        if PUBLIC_BASE:
+            return urllib.parse.urlparse(PUBLIC_BASE).netloc
+        return self.headers.get("host", "localhost")
+
+    def _pub_base(self):
+        return "https://" + self._pub_host()
+
     server_version = "MintRisk/1.0"
     protocol_version = "HTTP/1.1"
 
@@ -909,7 +918,7 @@ class H(BaseHTTPRequestHandler):
             args = params.get("arguments") or {}
             mint = str(args.get("mint") or "").strip()
             slice_ = str(args.get("slice") or "full").strip().lower()
-            base = "https://" + self.headers.get("host", "localhost")
+            base = self._pub_base()
             rpath = {"full": "/api/mint-risk", "risk": "/api/risk", "holders": "/api/holders",
                      "liquidity": "/api/liquidity", "dev": "/api/dev", "authority": "/api/authority"}.get(slice_, "/api/mint-risk")
             if not BASE58.match(mint):
@@ -918,7 +927,7 @@ class H(BaseHTTPRequestHandler):
                 res = {"isError": True, "content": [{"type": "text", "text": json.dumps(payload)}]}
                 return self._json(200, {"jsonrpc": "2.0", "id": rid, "result": res})
             if rpath == "/api/mint-risk":
-                ip = (self.headers.get("cf-connecting-ip") or self.headers.get("x-forwarded-for") or self.client_address[0]).split(",")[0].strip()
+                ip = (self.headers.get("x-nf-client-connection-ip") or self.headers.get("cf-connecting-ip") or self.headers.get("x-forwarded-for") or self.client_address[0]).split(",")[0].strip()
                 okf, msgf = rate_check(ip)
                 if okf:
                     if not CONC.acquire(blocking=False):
@@ -964,7 +973,7 @@ class H(BaseHTTPRequestHandler):
                 k, v = part.split("=", 1)
                 q[k] = urllib.parse.unquote(v)
         if path in ("/", "/index.html"):
-            return self._send(200, PAGE.replace("__HOST__", self.headers.get("host", "localhost")).replace("__PAY_TO__", PAY_TO).replace("__PRICE__", pstr(PRICE_USDC)).replace("__BASIC__", pstr(BASIC_PRICE_USDC)).replace("__ATOMIC__", X402_AMOUNT),
+            return self._send(200, PAGE.replace("__HOST__", self._pub_host()).replace("__PAY_TO__", PAY_TO).replace("__PRICE__", pstr(PRICE_USDC)).replace("__BASIC__", pstr(BASIC_PRICE_USDC)).replace("__ATOMIC__", X402_AMOUNT),
                               "text/html; charset=utf-8")
         if path == "/mcp":
             return self._send(405, json.dumps({"error": "MCP endpoint: use POST with JSON-RPC 2.0 (Streamable HTTP); GET stream not offered", "allow": "POST"}), extra={"allow": "POST"})
@@ -974,7 +983,7 @@ class H(BaseHTTPRequestHandler):
                                              "amount": X402_AMOUNT, "asset": X402_ASSET,
                                              "facilitator": X402_FACILITATOR}})
         if path in INFO_PAGES:
-            body = INFO_PAGES[path].replace("__HOST__", "https://" + self.headers.get("host", "localhost")).replace("__PRICE__", pstr(PRICE_USDC))
+            body = INFO_PAGES[path].replace("__HOST__", self._pub_base()).replace("__PRICE__", pstr(PRICE_USDC))
             return self._send(200, body, ("text/plain; charset=utf-8" if path.endswith(".txt") else "text/html; charset=utf-8"))
         if path == "/robots.txt":
             return self._send(200, "User-agent: *\nAllow: /\nSitemap: https://mintrisk.tailb50df0.ts.net/sitemap.xml\n", "text/plain; charset=utf-8")
@@ -988,17 +997,17 @@ class H(BaseHTTPRequestHandler):
         if path == "/favicon.svg":
             return self._send(200, FAVICON, "image/svg+xml")
         if path == "/llms.txt":
-            return self._send(200, llms_txt("https://" + self.headers.get("host", "localhost")), "text/plain; charset=utf-8")
+            return self._send(200, llms_txt(self._pub_base()), "text/plain; charset=utf-8")
         if path == "/.well-known/agent-card.json":
-            return self._json(200, agent_card("https://" + self.headers.get("host", "localhost")))
+            return self._json(200, agent_card(self._pub_base()))
         if path == "/mcp.json":
-            return self._json(200, mcp_manifest("https://" + self.headers.get("host", "localhost")))
+            return self._json(200, mcp_manifest(self._pub_base()))
         if path in ("/.well-known/ard.json", "/.well-known/ai-catalog.json"):
-            return self._json(200, ard_manifest("https://" + self.headers.get("host", "localhost")))
+            return self._json(200, ard_manifest(self._pub_base()))
         if path == "/openapi.json":
-            return self._json(200, openapi_doc("https://" + self.headers.get("host", "localhost")))
+            return self._json(200, openapi_doc(self._pub_base()))
         if path in ("/.well-known/x402", "/.well-known/x402.json"):
-            base0 = "https://" + self.headers.get("host", "localhost")
+            base0 = self._pub_base()
             return self._json(200, {"version": 1, "resources": [base0 + "/api/mint-risk", base0 + "/api/risk", base0 + "/api/holders", base0 + "/api/liquidity", base0 + "/api/dev", base0 + "/api/authority"],
                                     "ownershipProofs": [PAY_TO],
                                     "instructions": "MintRisk: Solana token risk JSON. GET /api/mint-risk?mint=<mint>. Free tier then x402 USDC on Base."})
@@ -1021,7 +1030,7 @@ class H(BaseHTTPRequestHandler):
     def _handle(self, path, q):
         mint = (q.get("mint") or "").strip()
         if not BASE58.match(mint):
-            base0 = "https://" + self.headers.get("host", "localhost")
+            base0 = self._pub_base()
             if path not in ROUTE_PRICE:
                 return self._json(400, {"error": "invalid mint address"})
             ch = x402_challenge(base0, "", "mint query parameter required: pass ?mint=<Solana token mint, base58>", path)
@@ -1030,8 +1039,8 @@ class H(BaseHTTPRequestHandler):
             ch["mint_you_sent"] = mint or None
             ch["docs"] = base0 + "/llms.txt"
             return self._send(402, json.dumps(ch, indent=1), extra={"PAYMENT-REQUIRED": b64json(ch)})
-        ip = (self.headers.get("cf-connecting-ip") or self.headers.get("x-forwarded-for") or self.client_address[0]).split(",")[0].strip()
-        host = self.headers.get("host", "localhost")
+        ip = (self.headers.get("x-nf-client-connection-ip") or self.headers.get("cf-connecting-ip") or self.headers.get("x-forwarded-for") or self.client_address[0]).split(",")[0].strip()
+        host = self._pub_host()
         base = "https://" + host
         sig_hdr = self.headers.get("payment-signature") or self.headers.get("x-payment")
         x402 = None
