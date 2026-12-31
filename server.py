@@ -470,6 +470,7 @@ def analyze(mint):
 PAGE = """<!doctype html><html lang="en"><head><link rel="icon" type="image/svg+xml" href="/favicon.svg"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MintRisk — Solana token risk JSON, pay per call in USDC</title>
+__SEO__
 <style>
 body{background:#0b0d12;color:#e6e9ef;font:16px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;padding:32px 20px;max-width:820px;margin:auto}
 h1{font-size:26px;margin:0 0 6px}h2{font-size:17px;margin:26px 0 8px;color:#9fb3ff}
@@ -547,6 +548,7 @@ Manifest: <code>/mcp.json</code> and <code>/.well-known/agent-card.json</code>.<
 <p>API trả JSON rủi ro token Solana trong một request: quyền mint/freeze, tập trung ví, top holder kèm tag, thanh khoản, điểm rủi ro 0-100. Gọi thử miễn phí 10 lần/ngày. Trả __PRICE__ USDC trên Base, tx hash chính là vé — không tài khoản, không KYC.</p>
 <p class="small">Screen tự động theo heuristic, không phải lời khuyên đầu tư. Nguồn: Solana RPC công khai, GoPlus, DexScreener.</p>
 <p class="small">MCP endpoint: <code>https://mintrisk.netlify.app/mcp</code> &middot; <a href="https://glama.ai/mcp/connectors/app.netlify.mintrisk/mint-risk">MintRisk on Glama MCP connectors</a> (connector rated A).</p>
+<p class="small">Guides: <a href="/solana-token-risk-api">Solana token risk API</a> &middot; <a href="/check-solana-token-rug">How to check if a Solana token is a rug</a> &middot; <a href="/about">About</a> &middot; <a href="/contact">Contact</a> &middot; <a href="/sitemap.html">Sitemap</a></p>
 </body></html>
 """
 
@@ -750,7 +752,148 @@ payment transaction is single-use. If a paid call fails to return a report after
 <p>Fair use: the free tier is 2 calls per 10 minutes per IP and 10 per day. Automated abuse may be rate-limited.</p>
 <p>Contact: <a href="/contact">/contact</a>.</p>
 </body></html>""",
-    "/.well-known/security.txt": "Contact: mailto:inviduck@proton.me\nExpires: 2027-12-31T00:00:00.000Z\nPreferred-Languages: en\nCanonical: https://mintrisk.tailb50df0.ts.net/.well-known/security.txt\nPolicy: https://mintrisk.tailb50df0.ts.net/about\n",
+    "/.well-known/security.txt": "Contact: mailto:inviduck@proton.me\nExpires: 2027-12-31T00:00:00.000Z\nPreferred-Languages: en\nCanonical: __HOST__/.well-known/security.txt\nPolicy: __HOST__/about\n",
+}
+
+SEO_STYLE = ("<style>body{background:#0b0d12;color:#e6e9ef;font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;"
+             "max-width:820px;margin:auto;padding:32px 20px}a{color:#7ee0c0}code,pre{background:#141821;border:1px solid #222a38;"
+             "border-radius:8px;padding:2px 6px;font-family:ui-monospace,Menlo,monospace}pre{padding:12px;overflow:auto}"
+             "h1{font-size:28px;line-height:1.25}h2{font-size:19px;margin-top:28px;color:#9fb3ff}"
+             ".small{color:#8b95a7;font-size:14px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #222a38;padding:6px 8px;text-align:left;font-size:14px}</style>")
+
+FAQ = [
+    ("How much does a Solana token risk report cost?",
+     "0.005 USDC per report on Base, paid per call over x402 (HTTP 402). No account, no API key, no KYC. A free tier of 2 calls per 10 minutes per IP (10 per day) returns the same JSON."),
+    ("How do I check if a Solana token is a rug pull?",
+     "Check who can still mint or freeze the token (mint/freeze authority), how concentrated the holders are, how much liquidity sits in the DEX pairs, whether the deployer has launched many tokens, and any Token-2022 extension that can take fees or freeze accounts. MintRisk returns all of that in one JSON response with a 0-100 risk score."),
+    ("Is there a free Solana token risk API?",
+     "Yes. GET https://mintrisk.netlify.app/api/mint-risk?mint=<MINT> gives 2 free calls per 10 minutes per IP and 10 per day, with the same fields as the paid report. After that the endpoint answers 402 and an x402 client pays 0.005 USDC automatically."),
+    ("Does MintRisk work with AI agents and MCP clients?",
+     "Yes. The paid endpoint speaks x402 v2 on Base (eip155:8453, USDC) and is also exposed as an MCP Streamable HTTP server at POST /mcp with the tool mint_risk, listed on Glama MCP connectors with an A rating."),
+    ("What data does the report come from?",
+     "Public Solana RPC data (mint account, token accounts, largest holders, DEX pairs) and GoPlus token security. It is an automated heuristic screen, not financial advice, and the response includes a disclaimer."),
+]
+
+GUIDES = {}
+
+GUIDES["/solana-token-risk-api"] = ("Solana token risk API — JSON risk score, pay per call (x402)",
+ "Call one URL and get a Solana token risk JSON: mint/freeze authority, Token-2022 extensions, top-holder concentration, liquidity, deployer history and a 0-100 risk score. 0.005 USDC per call via x402 on Base, free tier included.",
+ """<h1>Solana token risk API</h1>
+<p>MintRisk turns a Solana mint address into one JSON verdict: who can still mint or freeze the token, how concentrated
+the holders are, how much liquidity backs it, what the deployer has launched before, and a risk score from 0 to 100.
+One GET request, no account, no API key.</p>
+<h2>Call it</h2>
+<pre>curl "https://mintrisk.netlify.app/api/mint-risk?mint=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"</pre>
+<p>The first 2 calls per 10 minutes per IP (10 per day) return the full report for free. After that the same request
+answers HTTP 402 with a <code>PAYMENT-REQUIRED</code> header; an x402 client signs 0.005 USDC on Base and retries with
+<code>PAYMENT-SIGNATURE</code>. No signup, no invoice, settlement is on-chain and the <code>PAYMENT-RESPONSE</code> header
+carries the transaction hash.</p>
+<h2>What is in the response</h2>
+<table><tr><th>Field</th><th>What it tells you</th></tr>
+<tr><td><code>risk_score</code>, <code>risk_tier</code></td><td>0-100 heuristic score and tier (low / medium / high)</td></tr>
+<tr><td><code>mint_authority</code>, <code>freeze_authority</code></td><td>non-null means supply can still be inflated or wallets frozen</td></tr>
+<tr><td><code>extensions</code></td><td>Token-2022 extensions such as transfer fees or permanent delegate</td></tr>
+<tr><td><code>holder_count</code>, <code>top_holders_pct</code></td><td>how many holders and how much the top wallets control</td></tr>
+<tr><td><code>dev</code></td><td>deployer address, its balance share, and how many tokens it has minted before</td></tr>
+<tr><td><code>market</code>, <code>dex_pairs</code></td><td>price, liquidity in USD, market cap, per-DEX pairs and 24h volume</td></tr>
+<tr><td><code>flags</code></td><td>named findings with severity and a short reason</td></tr></table>
+<p>Full field reference: <a href="/openapi.json">/openapi.json</a> and <a href="/llms.txt">/llms.txt</a>.
+Cheaper slices cost 0.001 USDC each: <code>/api/risk</code>, <code>/api/holders</code>, <code>/api/liquidity</code>,
+<code>/api/dev</code>, <code>/api/authority</code>.</p>
+<h2>For agents</h2>
+<p>The same report is available as an MCP tool: <code>POST https://mintrisk.netlify.app/mcp</code> (Streamable HTTP,
+tool <code>mint_risk</code> with <code>{"mint":"&lt;MINT&gt;"}</code>). Discovery files:
+<a href="/.well-known/x402">/.well-known/x402</a>, <a href="/.well-known/agent-card.json">/.well-known/agent-card.json</a>,
+<a href="/mcp.json">/mcp.json</a>. Listed on
+<a href="https://glama.ai/mcp/connectors/app.netlify.mintrisk/mint-risk">Glama MCP connectors</a>.</p>
+<h2>Questions</h2>
+"""+ "".join("<h3>"+q+"</h3><p>"+a+"</p>" for q,a in FAQ) + """
+<p class="small">Heuristic automated screen from public data. Not financial advice, not a guarantee - verify before trading.</p>
+<p><a href="/">MintRisk home</a> · <a href="/check-solana-token-rug">How to check a Solana token for rug risk</a> · <a href="/contact">Contact</a></p>""")
+
+GUIDES["/check-solana-token-rug"] = ("How to check if a Solana token is a rug pull (5 checks)",
+ "A short practical checklist for Solana tokens: mint and freeze authority, holder concentration, DEX liquidity, deployer history and Token-2022 extensions - plus a one-call API that returns all five with a risk score.",
+ """<h1>How to check if a Solana token is a rug pull</h1>
+<p>Most Solana rug pulls leave the same fingerprints before the price moves. You can check all of them from public data
+in about a minute, or in one API call.</p>
+<h2>1. Mint authority</h2>
+<p>If the mint authority is still set, someone can print more supply at any moment. A token with an active mint authority
+is a supply risk regardless of how good the chart looks. On MintRisk this is the <code>mint_authority</code> field; it
+should be <code>null</code>.</p>
+<h2>2. Freeze authority</h2>
+<p>If the freeze authority is set, the issuer can freeze your token account and you cannot sell. Also should be
+<code>null</code> (<code>freeze_authority</code>).</p>
+<h2>3. Holder concentration</h2>
+<p>Look at <code>top_holders_pct</code> and <code>holder_count</code>. A handful of wallets holding most of the supply can
+dump on any bid. Wallets tagged as pools or burn addresses are less worrying than fresh anonymous wallets, which is why
+MintRisk returns tags on the top holders.</p>
+<h2>4. Liquidity, not market cap</h2>
+<p>A $10M market cap with $3k of liquidity is a chart, not a market. Check <code>market.liquidity_usd</code> and the
+<code>dex_pairs</code> list: how much is actually in the pool, on which DEX, and how much traded in the last 24h.</p>
+<h2>5. Deployer history and Token-2022 extensions</h2>
+<p><code>dev.mints</code> counts how many tokens the deployer has launched; serial launchers are a pattern. Then check
+<code>extensions</code>: Token-2022 can add transfer fees, a permanent delegate or a transfer hook - legitimate features,
+but each one changes what you can do with the token.</p>
+<h2>Doing it in one call</h2>
+<pre>curl "https://mintrisk.netlify.app/api/mint-risk?mint=&lt;MINT&gt;"</pre>
+<p>You get the five checks above plus <code>flags</code> (named findings with severity) and a <code>risk_score</code> from
+0 to 100 with a tier. The first 2 calls per 10 minutes per IP are free (10 per day); after that a call costs 0.005 USDC
+on Base over x402, no account needed. Details on the <a href="/solana-token-risk-api">API page</a>.</p>
+<p class="small">Heuristic automated screen from public data. Not financial advice, not a guarantee - always verify
+before trading.</p>
+<p><a href="/">MintRisk home</a> · <a href="/solana-token-risk-api">Solana token risk API</a> · <a href="/contact">Contact</a></p>""")
+
+
+def _attr(x):
+    return (x.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;"))
+
+def seo_tags(base, path, title, desc, keywords="", ld=None, noindex=False):
+    u = base + path
+    out = ('<meta name="description" content="' + _attr(desc) + '">\n'
+           '<link rel="canonical" href="' + u + '">\n'
+           '<meta name="robots" content="' + ("noindex" if noindex else "index,follow,max-image-preview:large") + '">\n'
+           '<meta property="og:type" content="website">\n'
+           '<meta property="og:site_name" content="MintRisk">\n'
+           '<meta property="og:title" content="' + _attr(title) + '">\n'
+           '<meta property="og:description" content="' + _attr(desc) + '">\n'
+           '<meta property="og:url" content="' + u + '">\n'
+           '<meta name="twitter:card" content="summary">\n'
+           '<meta name="twitter:title" content="' + _attr(title) + '">\n'
+           '<meta name="twitter:description" content="' + _attr(desc) + '">\n'
+           '<meta name="theme-color" content="#0b0d12">\n')
+    if keywords:
+        out += '<meta name="keywords" content="' + _attr(keywords) + '">\n'
+    for item in (ld or []):
+        out += '<script type="application/ld+json">' + json.dumps(item, ensure_ascii=False) + "</script>\n"
+    return out
+
+LANDING_TITLE = "MintRisk — Solana token risk JSON, pay per call in USDC"
+LANDING_DESC = ("Solana token risk API: one GET returns risk score 0-100, mint/freeze authority, Token-2022 extensions, "
+                "top holders, liquidity and deployer history. Free tier, then 0.005 USDC per call over x402 on Base.")
+LANDING_LD = [
+    {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "MintRisk",
+     "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (HTTP API)",
+     "url": "https://mintrisk.netlify.app/",
+     "description": LANDING_DESC,
+     "offers": {"@type": "Offer", "price": "0.005", "priceCurrency": "USD",
+                "description": "Pay per report in USDC on Base via x402; free tier 2 calls per 10 minutes per IP, 10 per day."},
+     "featureList": ["Solana token risk score 0-100", "mint and freeze authority", "Token-2022 extensions",
+                     "top holder concentration with tags", "liquidity and DEX pairs", "deployer history",
+                     "x402 pay-per-call on Base", "MCP tool mint_risk"]},
+    {"@context": "https://schema.org", "@type": "FAQPage",
+     "mainEntity": [{"@type": "Question", "name": q,
+                     "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]},
+]
+INDEXNOW_KEY = "2457f4705301339fd36e2cc93f293387"
+
+SITE_URLS = ["/", "/solana-token-risk-api", "/check-solana-token-rug", "/about", "/contact", "/privacy", "/terms", "/sitemap.html", "/llms.txt", "/openapi.json", "/mcp.json", "/.well-known/x402", "/.well-known/agent-card.json"]
+
+INFO_SEO = {
+    "/about": ("About MintRisk — Solana token risk API (indieeduck)",
+               "Who runs MintRisk, what the API returns, how pay-per-call x402 billing works, data sources and contact."),
+    "/contact": ("Contact MintRisk", "Contact the MintRisk operator: email, GitHub issues, security reports."),
+    "/privacy": ("MintRisk privacy policy", "MintRisk keeps no accounts and no cookies; request logs, on-chain payments, contact for deletion."),
+    "/terms": ("MintRisk terms of use", "MintRisk terms: informational signals, prepaid per-request x402 billing, refunds, fair use."),
 }
 
 
@@ -975,7 +1118,7 @@ class H(BaseHTTPRequestHandler):
                 k, v = part.split("=", 1)
                 q[k] = urllib.parse.unquote(v)
         if path in ("/", "/index.html"):
-            return self._send(200, PAGE.replace("__HOST__", self._pub_host()).replace("__PAY_TO__", PAY_TO).replace("__PRICE__", pstr(PRICE_USDC)).replace("__BASIC__", pstr(BASIC_PRICE_USDC)).replace("__ATOMIC__", X402_AMOUNT),
+            return self._send(200, PAGE.replace("__SEO__", seo_tags(self._pub_base(), "/", LANDING_TITLE, LANDING_DESC, "solana token risk api, solana rug check api, token risk score, x402 api, solana mint authority, mcp solana", LANDING_LD)).replace("__HOST__", self._pub_host()).replace("__PAY_TO__", PAY_TO).replace("__PRICE__", pstr(PRICE_USDC)).replace("__BASIC__", pstr(BASIC_PRICE_USDC)).replace("__ATOMIC__", X402_AMOUNT),
                               "text/html; charset=utf-8")
         if path == "/mcp":
             return self._send(405, json.dumps({"error": "MCP endpoint: use POST with JSON-RPC 2.0 (Streamable HTTP); GET stream not offered", "allow": "POST"}), extra={"allow": "POST"})
@@ -986,16 +1129,35 @@ class H(BaseHTTPRequestHandler):
                                              "facilitator": X402_FACILITATOR}})
         if path in INFO_PAGES:
             body = INFO_PAGES[path].replace("__HOST__", self._pub_base()).replace("__PRICE__", pstr(PRICE_USDC))
+            if path in INFO_SEO:
+                t, d = INFO_SEO[path]
+                body = body.replace("</head>", seo_tags(self._pub_base(), path, t, d) + "</head>")
             return self._send(200, body, ("text/plain; charset=utf-8" if path.endswith(".txt") else "text/html; charset=utf-8"))
+        if path in GUIDES:
+            t, d, gbody = GUIDES[path]
+            kw = ("solana token risk api, check solana token rug, solana rug pull check, mint authority, freeze authority, "
+                  "token-2022, x402, usdc on base") if path == "/solana-token-risk-api" else (
+                  "how to check solana token rug, solana rug pull, mint authority, holder concentration, liquidity, deployer")
+            body = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+                    "<title>" + t + "</title>" + seo_tags(self._pub_base(), path, t, d, kw, None) + SEO_STYLE + "</head><body>"
+                    + gbody + "</body></html>")
+            return self._send(200, body, "text/html; charset=utf-8")
+        if path == "/sitemap.html":
+            links = "".join('<li><a href="' + u + '">' + u + "</a></li>" for u in SITE_URLS)
+            body = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>MintRisk sitemap</title>'
+                    + seo_tags(self._pub_base(), "/sitemap.html", "MintRisk sitemap", "All MintRisk pages and endpoints.")
+                    + SEO_STYLE + "</head><body><h1>MintRisk sitemap</h1><ul>" + links + "</ul></body></html>")
+            return self._send(200, body, "text/html; charset=utf-8")
         if path == "/robots.txt":
-            return self._send(200, "User-agent: *\nAllow: /\nSitemap: https://mintrisk.tailb50df0.ts.net/sitemap.xml\n", "text/plain; charset=utf-8")
+            return self._send(200, "User-agent: *\nAllow: /\nSitemap: " + self._pub_base() + "/sitemap.xml\n", "text/plain; charset=utf-8")
         if path == "/sitemap.xml":
-            b = "https://mintrisk.tailb50df0.ts.net"
-            urls = ["/", "/llms.txt", "/openapi.json", "/.well-known/x402", "/.well-known/agent-card.json", "/.well-known/x402-trust.txt", "/.well-known/ard.json"]
-            body = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join("  <url><loc>" + b + u + "</loc></url>\n" for u in urls) + "</urlset>\n"
+            b = self._pub_base()
+            body = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join("  <url><loc>" + b + u + "</loc><lastmod>2026-12-31</lastmod><changefreq>weekly</changefreq><priority>" + ("1.0" if u == "/" else "0.7") + "</priority></url>\n" for u in SITE_URLS) + "</urlset>\n"
             return self._send(200, body, "application/xml")
         if path in ("/favicon.ico", "/favicon.png"):
             return self._send(200, FAVICON_PNG, "image/png")
+        if path == "/" + INDEXNOW_KEY + ".txt":
+            return self._send(200, INDEXNOW_KEY, "text/plain; charset=utf-8")
         if path == "/favicon.svg":
             return self._send(200, FAVICON, "image/svg+xml")
         if path == "/llms.txt":
