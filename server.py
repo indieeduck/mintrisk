@@ -546,6 +546,7 @@ Manifest: <code>/mcp.json</code> and <code>/.well-known/agent-card.json</code>.<
 <h2>Tiếng Việt</h2>
 <p>API trả JSON rủi ro token Solana trong một request: quyền mint/freeze, tập trung ví, top holder kèm tag, thanh khoản, điểm rủi ro 0-100. Gọi thử miễn phí 10 lần/ngày. Trả __PRICE__ USDC trên Base, tx hash chính là vé — không tài khoản, không KYC.</p>
 <p class="small">Screen tự động theo heuristic, không phải lời khuyên đầu tư. Nguồn: Solana RPC công khai, GoPlus, DexScreener.</p>
+<p class="small">MCP endpoint: <code>https://mintrisk.netlify.app/mcp</code> &middot; <a href="https://glama.ai/mcp/connectors/app.netlify.mintrisk/mint-risk">MintRisk on Glama MCP connectors</a> (connector rated A).</p>
 </body></html>
 """
 
@@ -719,7 +720,8 @@ The main endpoint has a free tier: 2 calls per 10 minutes per IP, 10 per day. Ch
 signals derived from public on-chain data, not financial advice.</p>
 <p>Endpoints and schemas: <a href="/openapi.json">/openapi.json</a> - <a href="/llms.txt">/llms.txt</a>.
 Source and changelog: <a href="https://github.com/indieeduck/mintrisk">github.com/indieeduck/mintrisk</a>.
-Operator: independent developer (indieeduck). Contact: <a href="/contact">/contact</a>.</p>
+Operator: independent developer (indieeduck). Contact: <a href="/contact">/contact</a>.
+Listed on <a href="https://glama.ai/mcp/connectors/app.netlify.mintrisk/mint-risk">Glama MCP connectors</a>.</p>
 </body></html>""",
     "/contact": """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Contact MintRisk</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
 <h1>Contact</h1>
