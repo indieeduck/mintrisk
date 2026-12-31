@@ -519,7 +519,15 @@ curl "https://__HOST__/api/holders?mint=&lt;MINT&gt;"   # -> 402, cheap slice
 curl "https://__HOST__/api/liquidity?mint=&lt;MINT&gt;" # -> 402, cheap slice
 curl "https://__HOST__/api/dev?mint=&lt;MINT&gt;"       # -> 402, cheap slice
 curl "https://__HOST__/api/authority?mint=&lt;MINT&gt;" # -> 402, cheap slice</pre>
-<p class="small">Same x402 v2 flow, no free tier on these two routes.</p>
+<p class="small">Same x402 v2 flow; x402 only — the free tier applies to /api/mint-risk only.</p>
+</div>
+
+<div class="card">
+<h2>For MCP agents (Claude, Cursor, any MCP client)</h2>
+<p>Streamable HTTP endpoint: <code>POST https://__HOST__/mcp</code> — tool <code>mint_risk</code> with args <code>{"mint":"&lt;MINT&gt;","slice":"full|risk|holders|liquidity|dev|authority"}</code>.
+Manifest: <code>/.well-known/agent-card.json</code>.</p>
+<pre>{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"mint_risk","arguments":{"mint":"&lt;MINT&gt;"}}}</pre>
+<p class="small">MCP calls do not carry a payment header: slice=full uses the free tier (2 calls/10 min, 10/day per IP); other slices return x402 payment terms to pay in-band.</p>
 </div>
 
 <h2>What you get</h2>
