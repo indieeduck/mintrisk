@@ -1,6 +1,6 @@
 # MintRisk — Solana token risk JSON, paid per call
 
-[![MintRisk MCP connector](https://glama.ai/mcp/connectors/app.netlify.mintrisk/mint-risk/badges/score.svg)](https://glama.ai/mcp/connectors/app.netlify.mintrisk/mint-risk)
+[![MintRisk MCP connector](https://glama.ai/mcp/connectors/io.github.indieeduck/mintrisk/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.indieeduck/mintrisk)
 
 Live: **https://mintrisk.netlify.app** (Netlify proxy in front of the local server; `public_base.txt`).
 Port: 8791. Stdlib only (`python3 server.py`), no dependencies, no API keys.
@@ -17,7 +17,7 @@ Port: 8791. Stdlib only (`python3 server.py`), no dependencies, no API keys.
 - Endpoint: `https://mintrisk.netlify.app/mcp` (Streamable HTTP, JSON-RPC)
 - Tool: `mint_risk` with args `{mint, slice: full|risk|holders|liquidity|dev|authority}`
 - `tools/call` for a full report on the free tier returns data; once the free tier is used it returns payment terms (x402).
-- Connector listing: https://glama.ai/mcp/connectors/app.netlify.mintrisk/mint-risk
+- Connector listing: https://glama.ai/mcp/connectors/io.github.indieeduck/mintrisk
 
 ## Payment
 - Network: Base (eip155:8453). Asset: USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`.
