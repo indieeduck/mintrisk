@@ -1,42 +1,41 @@
-# MintRisk — Solana token risk in one JSON call
+# MintRisk — Solana token risk JSON, paid per call
 
-`GET /api/mint-risk?mint=<SOLANA_MINT>` returns a single JSON verdict for any SPL token:
+[![MintRisk MCP connector](https://glama.ai/mcp/connectors/app.netlify.mintrisk/mint-risk/badges/score.svg)](https://glama.ai/mcp/connectors/app.netlify.mintrisk/mint-risk)
 
-- mint / freeze authority, Token-2022 extensions (transfer hook, transfer fee, permanent delegate, ...)
-- holder count, top-holders % of supply, deployer balance % and deployer mint history
-- liquidity, FDV, organic activity score, DEX pairs
-- flags with severity, risk score 0-100, tier
+Live: **https://mintrisk.netlify.app** (Netlify proxy in front of the local server; `public_base.txt`).
+Port: 8791. Stdlib only (`python3 server.py`), no dependencies, no API keys.
 
-No account, no API key, no KYC.
-Free: 2 calls / 10 min / IP, 10 / day.
-Paid: 0.02 USDC on Base, two ways:
+## Endpoints
+- `GET /` landing, `GET /healthz`
+- `GET /api/mint-risk?mint=<MINT>` — full report. Free tier: 2 calls / 10 min / IP, 10 / day.
+  After that: **0.005 USDC** on Base via x402 v2 (`PAYMENT-SIGNATURE` header, EIP-3009 `exact` scheme).
+- Slices at **0.001 USDC** each: `/api/risk`, `/api/holders`, `/api/liquidity`, `/api/dev`, `/api/authority`
+- Legacy receipt path: `GET /api/paid?mint=<MINT>&tx=0x<BASE_TX>` (verifies a USDC Transfer receipt, burns the hash)
+- Machine-readable: `/openapi.json`, `/.well-known/x402`, `/llms.txt`, `/mcp.json`
 
-**x402 v2 (for AI agents, automatic):** call the endpoint without payment → `402` with `PAYMENT-REQUIRED`
-(base64 JSON: `eip155:8453`, USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`, `amount` `50000`, `payTo` our wallet).
-Retry the same URL with `PAYMENT-SIGNATURE: <base64 PaymentPayload>` (EIP-3009 authorization signed by the buyer).
-We verify + settle via the PayAI facilitator (`https://facilitator.payai.network`) and return the report with a
-`PAYMENT-RESPONSE` header containing the settlement tx. No API key, no signup, any x402 v2 client works.
-Facilitator can be overridden with `X402_FACILITATOR` (Radius `https://facilitator.radiustech.xyz` also works, no fee).
-The 402 response carries a `bazaar` discovery extension so x402 Bazaar directories can index the endpoint.
+## MCP
+- Endpoint: `https://mintrisk.netlify.app/mcp` (Streamable HTTP, JSON-RPC)
+- Tool: `mint_risk` with args `{mint, slice: full|risk|holders|liquidity|dev|authority}`
+- `tools/call` for a full report on the free tier returns data; once the free tier is used it returns payment terms (x402).
+- Connector listing: https://glama.ai/mcp/connectors/app.netlify.mintrisk/mint-risk
 
-Live endpoint (stable, Tailscale Funnel): `https://mintrisk.tailb50df0.ts.net`
-Landing page: https://indieeduck.github.io/mintrisk/
+## Payment
+- Network: Base (eip155:8453). Asset: USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`.
+- Pay to: `0xfC9b2aDFa0105CB6B3DA8E5EFA51191a2458C008`
+- Facilitator: `https://facilitator.payai.network` (override with `X402_FACILITATOR`).
+- Refund-safe: settlement happens only after the analysis is produced.
 
-**Manual:** send the USDC transfer, then
-`GET /api/paid?mint=<MINT>&tx=0x<txhash>` — the server verifies the USDC transfer receipt on-chain and burns the hash.
+## Data sources (all free, no key)
+- Solana public RPC — mint account: authorities, supply, program, Token-2022 extensions
+- Jupiter lite API — holders count, top-holders %, dev balance/mints, liquidity, organic score, verification
+- DexScreener — DEX pairs context
 
+## Scoring
+Heuristic 0-100 from authorities, Token-2022 extensions, top-holder concentration, dev holdings,
+organic activity, liquidity, holder count. Mature verified tokens (>$1M liquidity, >5k holders)
+get authority flags downgraded to `info` (centralization, not rug pattern).
 
-## Cheaper endpoints (x402 only, no free tier, 0.005 USDC each)
-
-- `GET /api/risk?mint=<MINT>` — compact report: score, tier, flags, authorities, holder count, top-holders %, market.
-- `GET /api/holders?mint=<MINT>` — holder count, top-holder %, deployer holdings, flags, score.
-- `GET /api/liquidity?mint=<MINT>` — liquidity USD, FDV, market cap, 24h volume, organic score, DEX pairs.
-- `GET /api/dev?mint=<MINT>` — deployer address, holdings %, mint history, flags, score.
-- `GET /api/authority?mint=<MINT>` — mint/freeze authority, Token-2022 extensions, flags, score.
-
-Both return `402` with a `PAYMENT-REQUIRED` header (`amount` `10000` atomic USDC) until paid via
-`PAYMENT-SIGNATURE`, same x402 v2 flow and facilitator as above. Listed in `/.well-known/x402`, `/openapi.json` and `/llms.txt`.
-
-Data: Solana public RPC, Jupiter lite API, DexScreener. Heuristic screen, not financial advice.
-
-Run locally: `python3 server.py` (stdlib only, port 8791). `./run.sh` restarts it and re-exposes it at the stable URL via Tailscale Funnel.
+## Ops
+`./run.sh` restarts the server (and funnel if needed) using `public_base.txt`.
+`state/used_tx.json` = burned payment hashes. Rate-limit state and the 3-minute report cache are in-process (reset on restart).
+Operator: indieeduck — contact inviduck@proton.me
