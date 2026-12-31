@@ -547,7 +547,7 @@ Manifest: <code>/mcp.json</code> and <code>/.well-known/agent-card.json</code>.<
 <h2>Tiếng Việt</h2>
 <p>API trả JSON rủi ro token Solana trong một request: quyền mint/freeze, tập trung ví, top holder kèm tag, thanh khoản, điểm rủi ro 0-100. Gọi thử miễn phí 10 lần/ngày. Trả __PRICE__ USDC trên Base, tx hash chính là vé — không tài khoản, không KYC.</p>
 <p class="small">Screen tự động theo heuristic, không phải lời khuyên đầu tư. Nguồn: Solana RPC công khai, GoPlus, DexScreener.</p>
-<p class="small">MCP endpoint: <code>https://mintrisk.netlify.app/mcp</code> &middot; <a href="https://glama.ai/mcp/connectors/app.netlify.mintrisk/mint-risk">MintRisk on Glama MCP connectors</a> (connector rated A).</p>
+<p class="small">MCP endpoint: <code>https://mintrisk.netlify.app/mcp</code> &middot; <a href="https://glama.ai/mcp/connectors/io.github.indieeduck/mintrisk">MintRisk on Glama MCP connectors</a> (connector rated A).</p>
 <p class="small">Guides: <a href="/solana-token-risk-api">Solana token risk API</a> &middot; <a href="/check-solana-token-rug">How to check if a Solana token is a rug</a> &middot; <a href="/about">About</a> &middot; <a href="/contact">Contact</a> &middot; <a href="/sitemap.html">Sitemap</a></p>
 </body></html>
 """
@@ -723,7 +723,7 @@ signals derived from public on-chain data, not financial advice.</p>
 <p>Endpoints and schemas: <a href="/openapi.json">/openapi.json</a> - <a href="/llms.txt">/llms.txt</a>.
 Source and changelog: <a href="https://github.com/indieeduck/mintrisk">github.com/indieeduck/mintrisk</a>.
 Operator: independent developer (indieeduck). Contact: <a href="/contact">/contact</a>.
-Listed on <a href="https://glama.ai/mcp/connectors/app.netlify.mintrisk/mint-risk">Glama MCP connectors</a>.</p>
+Listed on <a href="https://glama.ai/mcp/connectors/io.github.indieeduck/mintrisk">Glama MCP connectors</a>.</p>
 </body></html>""",
     "/contact": """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Contact MintRisk</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
 <h1>Contact</h1>
@@ -805,7 +805,7 @@ Cheaper slices cost 0.001 USDC each: <code>/api/risk</code>, <code>/api/holders<
 tool <code>mint_risk</code> with <code>{"mint":"&lt;MINT&gt;"}</code>). Discovery files:
 <a href="/.well-known/x402">/.well-known/x402</a>, <a href="/.well-known/agent-card.json">/.well-known/agent-card.json</a>,
 <a href="/mcp.json">/mcp.json</a>. Listed on
-<a href="https://glama.ai/mcp/connectors/app.netlify.mintrisk/mint-risk">Glama MCP connectors</a>.</p>
+<a href="https://glama.ai/mcp/connectors/io.github.indieeduck/mintrisk">Glama MCP connectors</a>.</p>
 <h2>Questions</h2>
 """+ "".join("<h3>"+q+"</h3><p>"+a+"</p>" for q,a in FAQ) + """
 <p class="small">Heuristic automated screen from public data. Not financial advice, not a guarantee - verify before trading.</p>
