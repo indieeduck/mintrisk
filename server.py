@@ -525,7 +525,7 @@ curl "https://__HOST__/api/authority?mint=&lt;MINT&gt;" # -> 402, cheap slice</p
 <div class="card">
 <h2>For MCP agents (Claude, Cursor, any MCP client)</h2>
 <p>Streamable HTTP endpoint: <code>POST https://__HOST__/mcp</code> — tool <code>mint_risk</code> with args <code>{"mint":"&lt;MINT&gt;","slice":"full|risk|holders|liquidity|dev|authority"}</code>.
-Manifest: <code>/.well-known/agent-card.json</code>.</p>
+Manifest: <code>/mcp.json</code> and <code>/.well-known/agent-card.json</code>.</p>
 <pre>{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"mint_risk","arguments":{"mint":"&lt;MINT&gt;"}}}</pre>
 <p class="small">MCP calls do not carry a payment header: slice=full uses the free tier (2 calls/10 min, 10/day per IP); other slices return x402 payment terms to pay in-band.</p>
 </div>
@@ -678,6 +678,7 @@ Facilitator: {fac}. Asset: USDC on Base.
 ## Discovery
 {base}/openapi.json
 {base}/.well-known/x402
+{base}/mcp.json
 {base}/.well-known/agent-card.json
 
 ## Notes
@@ -763,6 +764,29 @@ MCP_TOOL = {
                                              "default": "full"}},
                     "required": ["mint"]},
 }
+
+def mcp_manifest(base):
+    return {
+        "name": "mintrisk",
+        "title": "MintRisk — Solana token risk",
+        "version": "1.0.0",
+        "description": "Solana token risk JSON API (x402 on Base). MCP Streamable HTTP endpoint with one tool: mint_risk.",
+        "transport": "streamable-http",
+        "url": base + "/mcp",
+        "protocolVersion": "2025-06-18",
+        "capabilities": {"tools": {}},
+        "tools": [dict(MCP_TOOL)],
+        "links": {
+            "agentCard": base + "/.well-known/agent-card.json",
+            "openapi": base + "/openapi.json",
+            "x402": base + "/.well-known/x402",
+            "llms": base + "/llms.txt",
+            "ard": base + "/.well-known/ard.json",
+        },
+        "pricing": {"free": "2 calls/10 min, 10/day per IP on /api/mint-risk (slice=full)",
+                    "full_usdc": pstr(PRICE_USDC), "slice_usdc": pstr(BASIC_PRICE_USDC),
+                    "network": "eip155:8453", "asset": "USDC"},
+    }
 
 def ard_manifest(base):
     return {
@@ -967,6 +991,8 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, llms_txt("https://" + self.headers.get("host", "localhost")), "text/plain; charset=utf-8")
         if path == "/.well-known/agent-card.json":
             return self._json(200, agent_card("https://" + self.headers.get("host", "localhost")))
+        if path == "/mcp.json":
+            return self._json(200, mcp_manifest("https://" + self.headers.get("host", "localhost")))
         if path in ("/.well-known/ard.json", "/.well-known/ai-catalog.json"):
             return self._json(200, ard_manifest("https://" + self.headers.get("host", "localhost")))
         if path == "/openapi.json":
