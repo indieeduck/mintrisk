@@ -1094,6 +1094,8 @@ MCP_TOOL = {
                                              "description": "full = /api/mint-risk (%s USDC); others are %s USDC slices" % (pstr(PRICE_USDC), pstr(BASIC_PRICE_USDC)),
                                              "default": "full"}},
                     "required": ["mint"]},
+    "outputSchema": {"type": "object", "additionalProperties": True,
+                     "description": "Either a Solana token risk report (free tier: risk score, flags, authorities, holders, liquidity, dev) or an x402 payment-terms object (accepts, resource, mcp_note) when the free tier is exhausted or a paid slice is requested."},
     "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
 }
 
@@ -1280,7 +1282,7 @@ class H(BaseHTTPRequestHandler):
                         if err:
                             return self._json(200, {"jsonrpc": "2.0", "id": rid, "result": {"isError": True, "content": [{"type": "text", "text": json.dumps({"error": err})}]}})
                         rep["free_call"] = {"per_window": FREE_PER_WINDOW, "window_sec": FREE_WINDOW, "daily": FREE_DAILY, "via": "mcp"}
-                        return self._json(200, {"jsonrpc": "2.0", "id": rid, "result": {"content": [{"type": "text", "text": json.dumps(rep)}]}})
+                        return self._json(200, {"jsonrpc": "2.0", "id": rid, "result": {"content": [{"type": "text", "text": json.dumps(rep)}], "structuredContent": rep}})
                     except RuntimeError as e:
                         return self._json(200, {"jsonrpc": "2.0", "id": rid, "result": {"isError": True, "content": [{"type": "text", "text": json.dumps({"error": str(e)})}]}})
                     finally:
@@ -1290,7 +1292,7 @@ class H(BaseHTTPRequestHandler):
                               "is available through tools/call for slice=full; after that, or for %s USDC slices, fetch "
                               "%s%s?mint=%s with an x402 HTTP client (PAYMENT-SIGNATURE)." % (pstr(BASIC_PRICE_USDC), base, rpath, mint))
             return self._json(200, {"jsonrpc": "2.0", "id": rid, "result": {
-                "content": [{"type": "text", "text": json.dumps(ch)}]}})
+                "content": [{"type": "text", "text": json.dumps(ch)}], "structuredContent": ch}})
         return self._json(200, {"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": "method not found: %s" % method}})
 
     do_PUT = _method_not_allowed
