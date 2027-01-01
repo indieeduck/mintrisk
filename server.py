@@ -485,10 +485,48 @@ pre{padding:12px;overflow:auto;font-size:13px}code{padding:1px 5px}
 <p><span class="badge">no account</span><span class="badge">no KYC</span><span class="badge">USDC on Base</span><span class="badge">__PRICE__ USDC / report</span></p>
 
 <div class="card">
-<h2>Try it free</h2>
+<h2>Check a token now (free)</h2>
+<form id="chkform" onsubmit="return mintCheck(event)">
+<input id="chkmint" name="mint" placeholder="Solana mint address, e.g. DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;background:#0b0d12;color:#e6e9ef;border:1px solid #2a3446;border-radius:8px;padding:10px 12px;font:14px ui-monospace,Menlo,monospace">
+<div style="margin-top:8px"><button type="submit" style="background:#1d5c47;color:#dff;border:1px solid #2f7d63;border-radius:8px;padding:8px 16px;font:14px ui-monospace,Menlo,monospace;cursor:pointer">Check risk</button> <span id="chkstat" class="small"></span></div>
+</form>
+<div id="chkout"></div>
+<p class="small">2 free calls per 10 min per IP, 10 per day — same full JSON as paid. Or call it directly:</p>
 <pre>curl "https://__HOST__/api/mint-risk?mint=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"</pre>
-<p class="small">2 free calls per 10 min per IP, 10 per day. Same full JSON as paid.</p>
 </div>
+<script>
+function mintEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+async function mintCheck(ev){
+  ev.preventDefault();
+  var m=document.getElementById('chkmint').value.trim();
+  var st=document.getElementById('chkstat'), out=document.getElementById('chkout');
+  if(!m){st.textContent='Enter a Solana mint address.';return false;}
+  st.textContent='Checking...'; out.innerHTML='';
+  try{
+    var r=await fetch('/api/mint-risk?mint='+encodeURIComponent(m));
+    var j=await r.json();
+    if(r.status===200){
+      var tk=j.token||{};
+      var h='<div class="card"><p><b>'+mintEsc(tk.symbol||tk.name||j.mint)+'</b>'+(tk.name&&tk.symbol?' ('+mintEsc(tk.name)+')':'')+' &middot; score <b>'+mintEsc(j.risk_score)+'/100</b> &middot; tier <b>'+mintEsc(j.risk_tier)+'</b></p>';
+      h+='<p class="small">mint authority: '+mintEsc(j.mint_authority===null?'revoked':j.mint_authority)+' &middot; freeze authority: '+mintEsc(j.freeze_authority===null?'revoked':j.freeze_authority)+' &middot; holders: '+mintEsc(j.holder_count)+' &middot; top holders: '+mintEsc(j.top_holders_pct==null?'n/a':Number(j.top_holders_pct).toFixed(1)+'%')+'</p>';
+      var mk=j.market||{};
+      var pfmt=(mk.price_usd==null)?'n/a':(Number(mk.price_usd)<0.01?Number(mk.price_usd).toExponential(2):Number(mk.price_usd).toFixed(4));
+      h+='<p class="small">price: $'+mintEsc(pfmt)+' &middot; liquidity: $'+mintEsc(mk.liquidity_usd==null?'n/a':Math.round(mk.liquidity_usd))+' &middot; FDV: $'+mintEsc(mk.fdv_usd==null?'n/a':Math.round(mk.fdv_usd))+(mk.organic_label?' &middot; organic score: '+mintEsc(mk.organic_label):'')+'</p>';
+      var fl=j.flags||[];
+      h+='<p><b>Flags ('+fl.length+')</b></p>';
+      if(fl.length){h+='<ul>';for(var i=0;i<fl.length;i++){var f=fl[i];h+='<li><code>'+mintEsc(f.code)+'</code> ['+mintEsc(f.severity)+'] '+mintEsc(f.detail||'')+'</li>';}h+='</ul>';}
+      else{h+='<p class="small">No risk flags raised on this snapshot.</p>';}
+      h+='<p class="small">Automated heuristic screen, not financial advice. Full JSON: <a href="/api/mint-risk?mint='+encodeURIComponent(m)+'">/api/mint-risk?mint='+mintEsc(m)+'</a></p></div>';
+      out.innerHTML=h; st.textContent='';
+    }else if(r.status===402){
+      out.innerHTML='<div class="card"><p><b>Free checks used for your IP.</b></p><p class="small">The full report costs __PRICE__ USDC on Base via x402 (HTTP 402), or wait 10 minutes for the next free call. Paying is automatic for x402 clients; see the section below.</p></div>'; st.textContent='';
+    }else{
+      st.textContent='Error '+r.status+': '+(j.error||j.detail||'could not check this mint');
+    }
+  }catch(e){st.textContent='Request failed: '+e;}
+  return false;
+}
+</script>
 
 <div class="card">
 <h2>Pay per report (__PRICE__ USDC on Base)</h2>
