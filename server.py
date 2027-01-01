@@ -1477,6 +1477,12 @@ class H(BaseHTTPRequestHandler):
                     return self._send(200, f.read().strip(), "text/plain")
             except OSError:
                 return self._json(404, {"error": "not found"})
+        if path == "/.well-known/stoa-claim.txt":
+            try:
+                with open(os.path.join(STATE_DIR, "stoa-claim.txt")) as f:
+                    return self._send(200, f.read().strip(), "text/plain; charset=utf-8")
+            except OSError:
+                return self._json(404, {"error": "not found"})
         if path == "/.well-known/x402-trust.txt":
             try:
                 with open(os.path.join(STATE_DIR, "x402-trust.txt")) as f:
