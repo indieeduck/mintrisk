@@ -18,6 +18,8 @@ Port: 8791. Stdlib only (`python3 server.py`), no dependencies, no API keys.
 - Tool: `mint_risk` with args `{mint, slice: full|risk|holders|liquidity|dev|authority}`
 - `tools/call` for a full report on the free tier returns data; once the free tier is used it returns payment terms (x402).
 - Connector listing: https://glama.ai/mcp/connectors/io.github.indieeduck/mintrisk
+- Glimind readiness: **100/100 grade A**, verified operator — https://glimind.com/server/mcp-registry%2Fio.github.indieeduck%2Fmintrisk
+  [![MCP server status](https://glimind.com/badge/mcp-registry%2Fio.github.indieeduck%2Fmintrisk.svg)](https://glimind.com/server/mcp-registry%2Fio.github.indieeduck%2Fmintrisk?ref=badge)
 
 ## Payment
 - Network: Base (eip155:8453). Asset: USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`.
