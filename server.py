@@ -548,7 +548,7 @@ Manifest: <code>/mcp.json</code> and <code>/.well-known/agent-card.json</code>.<
 <p>API trả JSON rủi ro token Solana trong một request: quyền mint/freeze, tập trung ví, top holder kèm tag, thanh khoản, điểm rủi ro 0-100. Gọi thử miễn phí 10 lần/ngày. Trả __PRICE__ USDC trên Base, tx hash chính là vé — không tài khoản, không KYC.</p>
 <p class="small">Screen tự động theo heuristic, không phải lời khuyên đầu tư. Nguồn: Solana RPC công khai, GoPlus, DexScreener.</p>
 <p class="small">MCP endpoint: <code>https://mintrisk.netlify.app/mcp</code> &middot; <a href="https://glama.ai/mcp/connectors/io.github.indieeduck/mintrisk">MintRisk on Glama MCP connectors</a> &middot; <a href="https://glama.ai/mcp/connectors/app.netlify.mintrisk/mint-risk">Glama listing (netlify host)</a> (connector rated A).</p>
-<p class="small">Guides: <a href="/solana-token-risk-api">Solana token risk API</a> &middot; <a href="/check-solana-token-rug">How to check if a Solana token is a rug</a> &middot; <a href="/about">About</a> &middot; <a href="/contact">Contact</a> &middot; <a href="/sitemap.html">Sitemap</a></p>
+<p class="small">Guides: <a href="/solana-token-risk-api">Solana token risk API</a> &middot; <a href="/check-solana-token-rug">How to check if a Solana token is a rug</a> &middot; <a href="https://telegra.ph/MintRisk--Solana-token-risk-API-for-AI-agents-free-tier--x402-01-01">Walkthrough</a> &middot; <a href="/about">About</a> &middot; <a href="/contact">Contact</a> &middot; <a href="/sitemap.html">Sitemap</a></p>
 </body></html>
 """
 
@@ -671,6 +671,7 @@ Returns JSON with `risk_score`, `risk_tier` (low / moderate / high / extreme / u
 - [OpenAPI 3.1 spec]({base}/openapi.json): every endpoint, query parameter and response schema
 - [Solana token risk API guide]({base}/solana-token-risk-api): curl example, response field table, pricing, MCP
 - [How to check a Solana token for rug risk]({base}/check-solana-token-rug): step-by-step checklist mapped to real response fields
+- [MintRisk walkthrough (Telegraph)](https://telegra.ph/MintRisk--Solana-token-risk-API-for-AI-agents-free-tier--x402-01-01): quick example, endpoints, what the report tells you
 - [Full documentation for LLMs]({base}/llms-full.txt): all fields, score tiers, every flag code, x402 and MCP examples
 - [MCP manifest]({base}/mcp.json): MCP Streamable HTTP server exposing tool `mint_risk`
 - [x402 discovery]({base}/.well-known/x402): resource list for x402 indexers and marketplaces
