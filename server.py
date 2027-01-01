@@ -13,6 +13,7 @@ PORT = int(os.environ.get("PORT", "8791"))
 PUBLIC_BASE = os.environ.get("PUBLIC_BASE", "").rstrip("/")
 SOL_RPC = os.environ.get("SOL_RPC", "https://api.mainnet-beta.solana.com")
 BASE_RPC = os.environ.get("BASE_RPC", "https://mainnet.base.org")
+BASE_RPC_FALLBACKS = ["https://mainnet.base.org", "https://base-rpc.publicnode.com", "https://base.llamarpc.com", "https://1rpc.io/base"]
 JUP = os.environ.get("JUP", "https://lite-api.jup.ag/tokens/v2/search?query=")
 DEX = os.environ.get("DEX", "https://api.dexscreener.com/latest/dex/tokens/")
 PAY_TO = os.environ.get("PAY_TO", "0xfC9b2aDFa0105CB6B3DA8E5EFA51191a2458C008").lower()
@@ -109,9 +110,24 @@ def rate_check(ip):
         RATE[ip] = stamps
     return True, ""
 
+def base_rpc(method, params):
+    """Try BASE_RPC then public fallbacks (some public endpoints answer 403 to servers)."""
+    urls = [BASE_RPC] + [u for u in BASE_RPC_FALLBACKS if u != BASE_RPC]
+    last = None
+    for u in urls:
+        try:
+            return rpc(u, method, params, tries=1)
+        except Exception as e:
+            last = e
+            if "HTTP 403" in str(e) or "HTTP 429" in str(e) or "HTTP 5" in str(e) or "timed out" in str(e) or "URLError" in str(e):
+                continue
+            raise
+    raise last if last else RuntimeError("no base rpc available")
+
+
 def verify_payment(tx):
     """Return (ok, message, amount_usdc). Checks Base USDC transfer to PAY_TO."""
-    rc = rpc(BASE_RPC, "eth_getTransactionReceipt", [tx])
+    rc = base_rpc("eth_getTransactionReceipt", [tx])
     if not rc:
         return False, "tx not found/confirmed on Base yet", 0.0
     if rc.get("status") != "0x1":
@@ -496,37 +512,68 @@ pre{padding:12px;overflow:auto;font-size:13px}code{padding:1px 5px}
 </div>
 <script>
 function mintEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function renderReport(j,m){
+  var tk=j.token||{};
+  var h='<div class="card"><p><b>'+mintEsc(tk.symbol||tk.name||j.mint||m)+'</b>'+(tk.name&&tk.symbol?' ('+mintEsc(tk.name)+')':'')+' &middot; score <b>'+mintEsc(j.risk_score)+'/100</b> &middot; tier <b>'+mintEsc(j.risk_tier)+'</b></p>';
+  h+='<p class="small">mint authority: '+mintEsc(j.mint_authority===null?'revoked':j.mint_authority)+' &middot; freeze authority: '+mintEsc(j.freeze_authority===null?'revoked':j.freeze_authority)+' &middot; holders: '+mintEsc(j.holder_count)+' &middot; top holders: '+mintEsc(j.top_holders_pct==null?'n/a':Number(j.top_holders_pct).toFixed(1)+'%')+'</p>';
+  var mk=j.market||{};
+  var pfmt=(mk.price_usd==null)?'n/a':(Number(mk.price_usd)<0.01?Number(mk.price_usd).toExponential(2):Number(mk.price_usd).toFixed(4));
+  h+='<p class="small">price: $'+mintEsc(pfmt)+' &middot; liquidity: $'+mintEsc(mk.liquidity_usd==null?'n/a':Math.round(mk.liquidity_usd))+' &middot; FDV: $'+mintEsc(mk.fdv_usd==null?'n/a':Math.round(mk.fdv_usd))+(mk.organic_label?' &middot; organic score: '+mintEsc(mk.organic_label):'')+'</p>';
+  var fl=j.flags||[];
+  h+='<p><b>Flags ('+fl.length+')</b></p>';
+  if(fl.length){h+='<ul>';for(var i=0;i<fl.length;i++){var f=fl[i];h+='<li><code>'+mintEsc(f.code)+'</code> ['+mintEsc(f.severity)+'] '+mintEsc(f.detail||'')+'</li>';}h+='</ul>';}
+  else{h+='<p class="small">No risk flags raised on this snapshot.</p>';}
+  if(j.payment&&j.payment.tx){h+='<p class="small">paid: '+mintEsc(j.payment.paid_usdc)+' USDC, tx <code>'+mintEsc(j.payment.tx)+'</code></p>';}
+  h+='<p class="small">Automated heuristic screen, not financial advice. Full JSON: <a href="/api/mint-risk?mint='+encodeURIComponent(m||j.mint||'')+'">/api/mint-risk?mint='+mintEsc(m||j.mint||'')+'</a></p></div>';
+  return h;
+}
 async function mintCheck(ev){
   ev.preventDefault();
   var m=document.getElementById('chkmint').value.trim();
   var st=document.getElementById('chkstat'), out=document.getElementById('chkout');
   if(!m){st.textContent='Enter a Solana mint address.';return false;}
+  var pm=document.getElementById('paymint'); if(pm&&!pm.value){pm.value=m;}
   st.textContent='Checking...'; out.innerHTML='';
   try{
     var r=await fetch('/api/mint-risk?mint='+encodeURIComponent(m));
     var j=await r.json();
-    if(r.status===200){
-      var tk=j.token||{};
-      var h='<div class="card"><p><b>'+mintEsc(tk.symbol||tk.name||j.mint)+'</b>'+(tk.name&&tk.symbol?' ('+mintEsc(tk.name)+')':'')+' &middot; score <b>'+mintEsc(j.risk_score)+'/100</b> &middot; tier <b>'+mintEsc(j.risk_tier)+'</b></p>';
-      h+='<p class="small">mint authority: '+mintEsc(j.mint_authority===null?'revoked':j.mint_authority)+' &middot; freeze authority: '+mintEsc(j.freeze_authority===null?'revoked':j.freeze_authority)+' &middot; holders: '+mintEsc(j.holder_count)+' &middot; top holders: '+mintEsc(j.top_holders_pct==null?'n/a':Number(j.top_holders_pct).toFixed(1)+'%')+'</p>';
-      var mk=j.market||{};
-      var pfmt=(mk.price_usd==null)?'n/a':(Number(mk.price_usd)<0.01?Number(mk.price_usd).toExponential(2):Number(mk.price_usd).toFixed(4));
-      h+='<p class="small">price: $'+mintEsc(pfmt)+' &middot; liquidity: $'+mintEsc(mk.liquidity_usd==null?'n/a':Math.round(mk.liquidity_usd))+' &middot; FDV: $'+mintEsc(mk.fdv_usd==null?'n/a':Math.round(mk.fdv_usd))+(mk.organic_label?' &middot; organic score: '+mintEsc(mk.organic_label):'')+'</p>';
-      var fl=j.flags||[];
-      h+='<p><b>Flags ('+fl.length+')</b></p>';
-      if(fl.length){h+='<ul>';for(var i=0;i<fl.length;i++){var f=fl[i];h+='<li><code>'+mintEsc(f.code)+'</code> ['+mintEsc(f.severity)+'] '+mintEsc(f.detail||'')+'</li>';}h+='</ul>';}
-      else{h+='<p class="small">No risk flags raised on this snapshot.</p>';}
-      h+='<p class="small">Automated heuristic screen, not financial advice. Full JSON: <a href="/api/mint-risk?mint='+encodeURIComponent(m)+'">/api/mint-risk?mint='+mintEsc(m)+'</a></p></div>';
-      out.innerHTML=h; st.textContent='';
-    }else if(r.status===402){
-      out.innerHTML='<div class="card"><p><b>Free checks used for your IP.</b></p><p class="small">The full report costs __PRICE__ USDC on Base via x402 (HTTP 402), or wait 10 minutes for the next free call. Paying is automatic for x402 clients; see the section below.</p></div>'; st.textContent='';
-    }else{
-      st.textContent='Error '+r.status+': '+(j.error||j.detail||'could not check this mint');
-    }
+    if(r.status===200){out.innerHTML=renderReport(j,m);st.textContent='';}
+    else if(r.status===402){
+      out.innerHTML='<div class="card"><p><b>Free checks used for your IP.</b></p><p class="small">The full report costs __PRICE__ USDC on Base via x402 (HTTP 402), or wait 10 minutes for the next free call. Paying is automatic for x402 clients. Already paid by hand? Paste your tx hash below.</p></div>';
+      st.textContent=''; document.getElementById('paymint').value=m; document.getElementById('paybox').scrollIntoView({behavior:'smooth'});
+    }else{st.textContent='Error '+r.status+': '+(j.error||j.detail||'could not check this mint');}
   }catch(e){st.textContent='Request failed: '+e;}
   return false;
 }
+async function mintPaid(ev){
+  ev.preventDefault();
+  var m=(document.getElementById('paymint').value||document.getElementById('chkmint').value).trim();
+  var tx=document.getElementById('paytx').value.trim();
+  var st=document.getElementById('paystat'), out=document.getElementById('payout');
+  if(!m||!tx){st.textContent='Need both the mint address and the tx hash.';return false;}
+  st.textContent='Verifying payment on Base...'; out.innerHTML='';
+  try{
+    var r=await fetch('/api/paid?mint='+encodeURIComponent(m)+'&tx='+encodeURIComponent(tx));
+    var j=await r.json();
+    if(r.status===200){out.innerHTML=renderReport(j,m);st.textContent='';}
+    else{st.textContent='HTTP '+r.status+': '+(j.error||'could not verify');}
+  }catch(e){st.textContent='Request failed: '+e;}
+  return false;
+}
+function copyPay(){var t='__PAY_TO__';if(navigator.clipboard){navigator.clipboard.writeText(t);document.getElementById('payaddr').textContent='copied';setTimeout(function(){document.getElementById('payaddr').textContent=t;},1200);}return false;}
 </script>
+
+<div class="card" id="paybox">
+<h2>Already paid by hand? Get your report</h2>
+<p class="small">No x402 client? Send <b>__PRICE__ USDC</b> on <b>Base</b> to<br><code id="payaddr" style="user-select:all">__PAY_TO__</code> <button type="button" onclick="return copyPay()" style="background:#1d2a3d;color:#cde;border:1px solid #2a3a55;border-radius:6px;padding:3px 9px;font:12px ui-monospace,monospace;cursor:pointer">copy</button></p>
+<form id="payform" onsubmit="return mintPaid(event)">
+<input id="paymint" placeholder="Solana mint address" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;background:#0b0d12;color:#e6e9ef;border:1px solid #2a3446;border-radius:8px;padding:8px 10px;font:13px ui-monospace,Menlo,monospace">
+<input id="paytx" placeholder="Base tx hash (0x...)" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;margin-top:6px;background:#0b0d12;color:#e6e9ef;border:1px solid #2a3446;border-radius:8px;padding:8px 10px;font:13px ui-monospace,Menlo,monospace">
+<div style="margin-top:8px"><button type="submit" style="background:#1d5c47;color:#dff;border:1px solid #2f7d63;border-radius:8px;padding:8px 16px;font:14px ui-monospace,Menlo,monospace;cursor:pointer">Verify &amp; get report</button> <span id="paystat" class="small"></span></div>
+</form>
+<div id="payout"></div>
+<p class="small">One tx = one report; the server reads the Base receipt, checks __PRICE__ USDC to that address, and burns the hash. No account, no email.</p>
+</div>
 
 <div class="card">
 <h2>Pay per report (__PRICE__ USDC on Base)</h2>
