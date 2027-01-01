@@ -547,7 +547,7 @@ Manifest: <code>/mcp.json</code> and <code>/.well-known/agent-card.json</code>.<
 <h2>Tiếng Việt</h2>
 <p>API trả JSON rủi ro token Solana trong một request: quyền mint/freeze, tập trung ví, top holder kèm tag, thanh khoản, điểm rủi ro 0-100. Gọi thử miễn phí 10 lần/ngày. Trả __PRICE__ USDC trên Base, tx hash chính là vé — không tài khoản, không KYC.</p>
 <p class="small">Screen tự động theo heuristic, không phải lời khuyên đầu tư. Nguồn: Solana RPC công khai, GoPlus, DexScreener.</p>
-<p class="small">MCP endpoint: <code>https://mintrisk.netlify.app/mcp</code> &middot; <a href="https://glama.ai/mcp/connectors/io.github.indieeduck/mintrisk">MintRisk on Glama MCP connectors</a> (connector rated A).</p>
+<p class="small">MCP endpoint: <code>https://mintrisk.netlify.app/mcp</code> &middot; <a href="https://glama.ai/mcp/connectors/io.github.indieeduck/mintrisk">MintRisk on Glama MCP connectors</a> &middot; <a href="https://glama.ai/mcp/connectors/app.netlify.mintrisk/mint-risk">Glama listing (netlify host)</a> (connector rated A).</p>
 <p class="small">Guides: <a href="/solana-token-risk-api">Solana token risk API</a> &middot; <a href="/check-solana-token-rug">How to check if a Solana token is a rug</a> &middot; <a href="/about">About</a> &middot; <a href="/contact">Contact</a> &middot; <a href="/sitemap.html">Sitemap</a></p>
 </body></html>
 """
@@ -655,43 +655,225 @@ def openapi_doc(base):
 
 LLMS = """# MintRisk
 
-Solana token risk report in one HTTP GET: mint/freeze authority, Token-2022 extensions,
-top-holder concentration, dev holdings, liquidity, risk score 0-100.
+> Solana token risk API and MCP tool: one HTTP GET returns a 0-100 risk score plus mint/freeze authority, Token-2022 extensions, top-holder concentration, dev holdings, liquidity and DEX pairs for any Solana token mint. Pay-per-call in USDC on Base via x402, no account, no API key.
+
+Use MintRisk right before buying or swapping an unknown Solana token, or as a pre-trade check inside an AI agent or trading bot.
+Free tier: 2 calls per 10 minutes per IP, 10 per day on `/api/mint-risk`; after that {price} USDC per report ({basic} USDC per slice).
+
+## Quick example
+
+    curl "{base}/api/mint-risk?mint=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
+
+Returns JSON with `risk_score`, `risk_tier` (low / moderate / high / extreme / unrated), `flags[]`, `mint_authority`, `freeze_authority`, `extensions`, `holder_count`, `top_holders_pct`, `dev`, `market`, `dex_pairs`.
+
+## Docs
+
+- [OpenAPI 3.1 spec]({base}/openapi.json): every endpoint, query parameter and response schema
+- [Solana token risk API guide]({base}/solana-token-risk-api): curl example, response field table, pricing, MCP
+- [How to check a Solana token for rug risk]({base}/check-solana-token-rug): step-by-step checklist mapped to real response fields
+- [Full documentation for LLMs]({base}/llms-full.txt): all fields, score tiers, every flag code, x402 and MCP examples
+- [MCP manifest]({base}/mcp.json): MCP Streamable HTTP server exposing tool `mint_risk`
+- [x402 discovery]({base}/.well-known/x402): resource list for x402 indexers and marketplaces
+- [Agent card]({base}/.well-known/agent-card.json): agent card for A2A-style directories
+- [About]({base}/about) - [Terms]({base}/terms) - [Privacy]({base}/privacy) - [Contact]({base}/contact) - [Sitemap]({base}/sitemap.xml)
 
 ## Endpoints
-GET {base}/api/mint-risk?mint=<base58 Solana mint>   (full report)
-GET {base}/api/risk?mint=<base58 Solana mint>        (compact report, cheaper, x402 only)
-GET {base}/api/holders?mint=<base58 Solana mint>     (holder concentration + deployer, cheaper, x402 only)
-GET {base}/api/liquidity?mint=<base58 Solana mint>   (liquidity/FDV/volume + DEX pairs, cheaper, x402 only)
-GET {base}/api/dev?mint=<base58 Solana mint>         (deployer holdings + mint history, cheaper, x402 only)
-GET {base}/api/authority?mint=<base58 Solana mint>   (mint/freeze authority + Token-2022 extensions, x402 only)
+
+GET {base}/api/mint-risk?mint=<base58 Solana mint>   (full report; free tier then x402)
+GET {base}/api/risk?mint=<base58 Solana mint>        (compact: score, tier, flags, market; x402 only)
+GET {base}/api/authority?mint=<base58 Solana mint>   (mint/freeze authority + Token-2022 extensions; x402 only)
+GET {base}/api/holders?mint=<base58 Solana mint>     (holder count, top-holder %, deployer; x402 only)
+GET {base}/api/liquidity?mint=<base58 Solana mint>   (liquidity, FDV, mcap, volume, DEX pairs; x402 only)
+GET {base}/api/dev?mint=<base58 Solana mint>         (deployer address, holdings %, mint count; x402 only)
 
 ## MCP
+
 POST {base}/mcp  (JSON-RPC 2.0, MCP Streamable HTTP: initialize, tools/list, tools/call)
 Tool `mint_risk` with arguments {{"mint": "<base58>", "slice": "full|risk|holders|liquidity|dev|authority"}}.
-tools/call returns the x402 payment terms for the matching HTTP URL (MCP calls do not carry the payment header);
+`tools/call` returns the x402 payment terms for the matching HTTP URL (MCP calls do not carry the payment header);
 fetch the report with an x402 HTTP client.
 
 ## Pricing
-Free: 2 calls / 10 min / IP, 10 per day.
-After that: HTTP 402 with PAYMENT-REQUIRED header (x402 v2, Base, {price} USDC per report, EIP-3009).
-Compact /api/risk: {basic} USDC per call, x402 only (no free tier).
-Wholesale / white-label / prepaid packs: email inviduck@proton.me (volume from ~$0.001/call).
-Facilitator: {fac}. Asset: USDC on Base.
 
-## Discovery
-{base}/openapi.json
-{base}/.well-known/x402
-{base}/mcp.json
-{base}/.well-known/agent-card.json
+- Free: 2 calls / 10 min / IP, 10 per day on `/api/mint-risk` only.
+- After that: HTTP 402 with a `PAYMENT-REQUIRED` header (x402 v2, Base, {price} USDC per full report, EIP-3009).
+- Slices (`/api/risk`, `/api/authority`, `/api/holders`, `/api/liquidity`, `/api/dev`): {basic} USDC per call, x402 only, no free tier.
+- Wholesale / white-label / prepaid packs: email inviduck@proton.me (volume from ~$0.001/call).
+- Facilitator: {fac}. Asset: USDC on Base (0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913). Pay-to address: 0xfC9b2aDFa0105CB6B3DA8E5EFA51191a2458C008.
+
+## FAQ
+
+- Q: How do I check if a Solana token is a rug pull?
+  A: Call `/api/mint-risk?mint=<mint>` and read `flags` and `risk_score`. High-signal flags include MINT_AUTHORITY_ACTIVE, FREEZE_AUTHORITY_ACTIVE, TOKEN2022_EXTENSIONS, TOP_HOLDERS_DOMINANT, DEV_HOLDS_LARGE, THIN_LIQUIDITY. `risk_tier` is low (score <= 20), moderate (<= 45), high (<= 70), extreme (> 70); `unrated` means the data was partial.
+- Q: What does it cost?
+  A: The full report is free for 2 calls per 10 minutes per IP (10/day), then {price} USDC per call in USDC on Base via x402. Individual slices cost {basic} USDC. No subscription, no account, no API key.
+- Q: Which blockchains does it cover?
+  A: Solana token mints only (SPL and Token-2022).
+- Q: Is there an MCP server?
+  A: Yes: POST {base}/mcp with JSON-RPC 2.0, tool `mint_risk`. See {base}/mcp.json.
+- Q: Is this financial advice?
+  A: No. It is a heuristic automated screen built from public on-chain and market data. Not a guarantee; verify before trading.
 
 ## Notes
+
+- No account, no API key, no KYC, no cookies.
+- `/api/mint-risk` returns the full JSON report; the other endpoints return subsets at a lower price.
+- Machine-readable schemas: {base}/openapi.json, {base}/.well-known/x402, {base}/mcp.json, {base}/.well-known/agent-card.json.
+"""
+
+LLMS_FULL = """# MintRisk - full documentation for AI agents and developers
+
+MintRisk is a pay-per-call Solana token risk API and MCP tool. Given a Solana mint address it returns a JSON risk
+report: risk score 0-100, risk tier, reason flags, mint and freeze authority, Token-2022 extensions, holder count,
+top-holder concentration, deployer holdings and history, liquidity, market cap, DEX pairs.
+
+- Base URL: {base}
+- Price: free tier (2 calls / 10 min / IP, 10 per day) on /api/mint-risk, then {price} USDC per full report; {basic} USDC per slice. Paid in USDC on Base via x402 (HTTP 402).
 - No account, no API key, no KYC.
-- /api/mint-risk returns the full JSON report; /api/risk returns a compact subset at a lower price.
+
+## When to use it
+
+- Before buying, swapping or aping into a Solana token you do not know.
+- As a pre-trade risk gate inside an agent, telegram bot or trading bot.
+- To answer questions like "is this Solana token a rug?", "who holds this token?", "is liquidity real?".
+
+## Quickstart
+
+Free call:
+
+    curl "{base}/api/mint-risk?mint=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
+
+Response (abridged):
+
+    {{"mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+      "token": {{"name": "Bonk", "symbol": "Bonk", "decimals": 5, "program": "spl-token", "created_at": "...", "tags": ["meme", "verified"], "is_verified": true}},
+      "mint_authority": null, "freeze_authority": null, "extensions": [],
+      "holder_count": 1019066, "top_holders_pct": 30.33,
+      "dev": {{"address": "...", "balance_pct": 0.0, "mints": 10}},
+      "market": {{"price_usd": 0.00000187, "liquidity_usd": 5481417.2, "fdv_usd": 164410806.6, "mcap_usd": 164410806.6, "circ_supply": 87994164715157.6, "organic_score": 87.45, "organic_label": "high"}},
+      "dex_pairs": [{{"dex": "orca", "pair": "...", "quote": "SOL", "liquidity_usd": 204838.77, "volume_24h_usd": 495240.77, "price_usd": "0.000001868", "price_change_24h_pct": -3.52}}],
+      "flags": [], "notes": [], "risk_score": 20, "risk_tier": "low",
+      "data_completeness": "full", "disclaimer": "...", "generated_at": "2027-01-01T03:00:00Z"}}
+
+Paid call (x402 v2):
+
+1. GET any paid endpoint without payment; read the `PAYMENT-REQUIRED` response header (base64 JSON).
+   It contains `accepts[]` with `scheme: "exact"`, `network: "eip155:8453"`, `asset` (USDC), `amount`
+   (atomic units, 6 decimals), `payTo`, `maxTimeoutSeconds`, plus `resource` and `extensions`.
+2. Build an EIP-3009 `TransferWithAuthorization` (from = your wallet, to = payTo, value = amount,
+   validAfter, validBefore, nonce) and sign it with EIP-712 (domain: USDC on Base, name "USD Coin", version "2",
+   chainId 8453, verifyingContract = asset).
+3. Retry the same URL with header `PAYMENT-SIGNATURE: base64({{"x402Version": 2, "scheme": "exact",
+   "network": "eip155:8453", "accepted": <accept entry>, "payload": {{"signature": "0x...",
+   "authorization": {{...}}}}}})`. Echo the `resource` and `extensions` fields from the challenge if present.
+4. On success the API answers 200 with the JSON report and a `PAYMENT-RESPONSE` header. Payment is settled
+   only after the report is produced. Facilitator: {fac}.
+
+## Endpoints
+
+- GET /api/mint-risk?mint=<base58> - full report. Free tier 2 calls / 10 min / IP, 10 per day; then {price} USDC.
+- GET /api/risk?mint=<base58> - compact subset: mint, token, flags, risk_score, risk_tier, generated_at. {basic} USDC, x402 only.
+- GET /api/authority?mint=<base58> - mint/freeze authority, Token-2022 extensions. {basic} USDC, x402 only.
+- GET /api/holders?mint=<base58> - holder_count, top_holders_pct, dev. {basic} USDC, x402 only.
+- GET /api/liquidity?mint=<base58> - market numbers, dex_pairs. {basic} USDC, x402 only.
+- GET /api/dev?mint=<base58> - deployer address, balance_pct, mints. {basic} USDC, x402 only.
+- GET /api/paid?mint=<mint>&tx=<txhash> - legacy manual receipt flow (send USDC on Base, pass tx hash).
+- GET /healthz - service status and current price.
+- GET /openapi.json - OpenAPI 3.1 schema. GET /llms.txt - short version of this file.
+
+Every endpoint takes one query parameter: `mint`, a base58 Solana mint address (32-44 chars).
+
+## Response fields (full report)
+
+- `mint` - the mint address.
+- `token` - name, symbol, decimals, program (spl-token or token-2022), created_at, tags, is_verified.
+- `supply_raw`, `supply_ui` - supply in base units and UI amount.
+- `mint_authority`, `freeze_authority` - address or null. Non-null means someone can still mint or freeze.
+- `extensions` - Token-2022 extension names (transfer fee, permanent delegate, ...). Empty for plain SPL tokens.
+- `holder_count` - number of token accounts/holders.
+- `top_holders_pct` - % of supply held by the top holders (excluding pools).
+- `dev` - deployer address, `balance_pct` (% of supply held by deployer), `mints` (how many tokens this wallet deployed).
+- `market` - price_usd, liquidity_usd, fdv_usd, mcap_usd, circ_supply, organic_score (0-100), organic_label.
+- `dex_pairs[]` - dex, pair, quote, liquidity_usd, volume_24h_usd, price_usd, price_change_24h_pct.
+- `flags[]` - list of {{"code", "severity", "detail"}} objects (see below).
+- `risk_score` - 0-100, higher = riskier. `risk_tier` - low, moderate, high, extreme or unrated.
+- `data_completeness` - "full" or "partial" (partial => risk_tier "unrated").
+- `notes[]`, `disclaimer`, `generated_at` (ISO 8601 UTC).
+
+## Risk tiers
+
+- low: score 0-20
+- moderate: 21-45
+- high: 46-70
+- extreme: 71-100
+- unrated: data was partial, do not rely on the score
+
+## Flag codes
+
+High severity:
+- MINT_AUTHORITY_ACTIVE - mint authority not revoked, supply can be inflated.
+- FREEZE_AUTHORITY_ACTIVE - freeze authority not revoked, holders can be frozen.
+- TOKEN2022_EXTENSIONS - Token-2022 extensions present (transfer fee, hooks, permanent delegate ...).
+- ZERO_SUPPLY - supply is zero.
+- TOP_HOLDERS_DOMINANT - a few wallets hold most of the supply.
+- DEV_HOLDS_LARGE - deployer holds a large share.
+- THIN_LIQUIDITY - liquidity is very low.
+
+Medium:
+- DATA_INCOMPLETE - some data sources failed.
+- TOP_HOLDERS_CONCENTRATED - top holders are concentrated.
+- DEV_HOLDS - deployer still holds a notable share.
+- DEV_MULTIPLE_MINTS - deployer has launched multiple tokens.
+- LOW_ORGANIC_SCORE - organic score below the healthy threshold.
+- FEW_HOLDERS - very few holders.
+- LOW_LIQUIDITY - liquidity below the healthy threshold.
+
+Low / info:
+- TOP_HOLDERS_LARGE - top holders are large but not dominant.
+- CENTRALIZED_AUTHORITY - issuer can mint and freeze (stablecoin / RWA pattern); scored as centralization, not rug risk.
+
+## MCP server
+
+POST {base}/mcp - MCP Streamable HTTP (JSON-RPC 2.0).
+
+    {{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {{"protocolVersion": "2025-03-26", "capabilities": {{}}, "clientInfo": {{"name": "my-agent", "version": "1.0"}}}}}}
+    {{"jsonrpc": "2.0", "id": 2, "method": "tools/list"}}
+    {{"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {{"name": "mint_risk", "arguments": {{"mint": "<base58>", "slice": "full"}}}}}}
+
+Tool `mint_risk`: arguments `mint` (required) and `slice` (optional: full, risk, holders, liquidity, dev, authority).
+The tool returns the x402 payment terms for the matching HTTP URL - MCP calls do not carry the payment header, so
+an agent pays by calling that HTTP URL with an x402 client. The tool is annotated readOnlyHint=true, destructiveHint=false, idempotentHint=true, openWorldHint=true.
+
+## Errors
+
+- 400 - missing or invalid `mint` parameter (or unknown mint).
+- 402 - payment required: free tier exhausted for this IP, or an x402 payment is needed. The body and the PAYMENT-REQUIRED header hold the price and payment terms.
+- 409 - a payment tx hash was already used.
+- 502 - upstream data source unavailable; retry later (paid calls are only settled after a report is produced).
+- 503 - server busy, retry in a few seconds.
+
+## Links
+
+- [Landing page]({base}/)
+- [API guide]({base}/solana-token-risk-api)
+- [Rug check guide]({base}/check-solana-token-rug)
+- [OpenAPI]({base}/openapi.json)
+- [MCP manifest]({base}/mcp.json)
+- [x402 discovery]({base}/.well-known/x402)
+- [Agent card]({base}/.well-known/agent-card.json)
+- [About]({base}/about) - [Terms]({base}/terms) - [Privacy]({base}/privacy) - [Contact]({base}/contact)
+
+## Disclaimer
+
+Heuristic automated screen from public on-chain and market data. Not financial advice, not a guarantee.
+Verify before trading. Contact: inviduck@proton.me.
 """
 
 def llms_txt(base):
     return LLMS.format(base=base, price=(pstr(PRICE_USDC)), basic=(pstr(BASIC_PRICE_USDC)), fac=X402_FACILITATOR)
+
+def llms_full_txt(base):
+    return LLMS_FULL.format(base=base, price=(pstr(PRICE_USDC)), basic=(pstr(BASIC_PRICE_USDC)), fac=X402_FACILITATOR)
 
 def agent_card(base):
     return {
@@ -723,7 +905,7 @@ signals derived from public on-chain data, not financial advice.</p>
 <p>Endpoints and schemas: <a href="/openapi.json">/openapi.json</a> - <a href="/llms.txt">/llms.txt</a>.
 Source and changelog: <a href="https://github.com/indieeduck/mintrisk">github.com/indieeduck/mintrisk</a>.
 Operator: independent developer (indieeduck). Contact: <a href="/contact">/contact</a>.
-Listed on <a href="https://glama.ai/mcp/connectors/io.github.indieeduck/mintrisk">Glama MCP connectors</a>.</p>
+Listed on <a href="https://glama.ai/mcp/connectors/io.github.indieeduck/mintrisk">Glama MCP connectors</a> and <a href="https://glama.ai/mcp/connectors/app.netlify.mintrisk/mint-risk">Glama (app.netlify.mintrisk/mint-risk)</a>.</p>
 <p class="small">Trust: <a href="https://x402-trust.com/provider/mintrisk.netlify.app">verified provider on x402 Trust</a> (host mintrisk.netlify.app).</p>
 </body></html>""",
     "/contact": """<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Contact MintRisk</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
@@ -888,7 +1070,7 @@ LANDING_LD = [
 ]
 INDEXNOW_KEY = "2457f4705301339fd36e2cc93f293387"
 
-SITE_URLS = ["/", "/solana-token-risk-api", "/check-solana-token-rug", "/about", "/contact", "/privacy", "/terms", "/sitemap.html", "/llms.txt", "/openapi.json", "/mcp.json", "/.well-known/x402", "/.well-known/agent-card.json"]
+SITE_URLS = ["/", "/solana-token-risk-api", "/check-solana-token-rug", "/about", "/contact", "/privacy", "/terms", "/sitemap.html", "/llms.txt", "/llms-full.txt", "/openapi.json", "/mcp.json", "/.well-known/x402", "/.well-known/agent-card.json"]
 
 INFO_SEO = {
     "/about": ("About MintRisk — Solana token risk API (indieeduck)",
@@ -911,6 +1093,7 @@ MCP_TOOL = {
                                              "description": "full = /api/mint-risk (%s USDC); others are %s USDC slices" % (pstr(PRICE_USDC), pstr(BASIC_PRICE_USDC)),
                                              "default": "full"}},
                     "required": ["mint"]},
+    "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
 }
 
 def mcp_manifest(base):
@@ -1041,6 +1224,18 @@ class H(BaseHTTPRequestHandler):
         raw = self.rfile.read(min(max(n, 0), 65536)) if n else b""
         if path != "/mcp":
             return self._method_not_allowed()
+        origin = (self.headers.get("Origin") or "").strip()
+        if origin:
+            try:
+                from urllib.parse import urlparse as _up
+                oh = (_up(origin).hostname or "").lower()
+            except Exception:
+                oh = ""
+            hh = (self.headers.get("Host") or "").split(":")[0].lower()
+            ok_hosts = {"mintrisk.netlify.app", "mintrisk.tailb50df0.ts.net", "localhost", "127.0.0.1", hh}
+            if not oh or oh not in ok_hosts:
+                self._send(403, json.dumps({"error": "origin not allowed", "origin": origin}), extra={"access-control-allow-origin": "null"})
+                return
         try:
             req = json.loads((raw or b"{}").decode("utf-8", "replace"))
         except Exception:
@@ -1164,6 +1359,8 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, FAVICON, "image/svg+xml")
         if path == "/llms.txt":
             return self._send(200, llms_txt(self._pub_base()), "text/plain; charset=utf-8")
+        if path == "/llms-full.txt":
+            return self._send(200, llms_full_txt(self._pub_base()), "text/plain; charset=utf-8")
         if path == "/.well-known/agent-card.json":
             return self._json(200, agent_card(self._pub_base()))
         if path == "/mcp.json":
@@ -1184,6 +1381,12 @@ class H(BaseHTTPRequestHandler):
             try:
                 with open(os.path.join(STATE_DIR, "402index-verify.txt")) as f:
                     return self._send(200, f.read(), "text/plain; charset=utf-8")
+            except OSError:
+                return self._json(404, {"error": "not found"})
+        if path == "/.well-known/glimind-verification.txt":
+            try:
+                with open(os.path.join(STATE_DIR, "glimind-verification.txt")) as f:
+                    return self._send(200, f.read().strip(), "text/plain")
             except OSError:
                 return self._json(404, {"error": "not found"})
         if path == "/.well-known/x402-trust.txt":
