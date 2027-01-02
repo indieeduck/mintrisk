@@ -1,6 +1,8 @@
 # MintRisk — Solana token risk JSON, paid per call
 
-[![MintRisk MCP connector](https://glama.ai/mcp/connectors/io.github.indieeduck/mintrisk/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.indieeduck/mintrisk)
+[![MintRisk MCP connector](https://glama.ai/mcp/connectors/io.github.indieeduck/mintrisk/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.indieeduck/mintrisk) [![Checked by Settled: seller record](https://settled.tools/badge/seller/0xfc9b2adfa0105cb6b3da8e5efa51191a2458c008.svg)](https://settled.tools/s/0xfc9b2adfa0105cb6b3da8e5efa51191a2458c008)
+
+Seller record (claimed, Seller Watch active): https://settled.tools/s/0xfc9b2adfa0105cb6b3da8e5efa51191a2458c008
 
 Live: **https://mintrisk.netlify.app** (Netlify proxy in front of the local server; `public_base.txt`).
 Port: 8791. Stdlib only (`python3 server.py`), no dependencies, no API keys.
