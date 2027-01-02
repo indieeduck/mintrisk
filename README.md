@@ -31,8 +31,9 @@ Port: 8791. Stdlib only (`python3 server.py`), no dependencies, no API keys.
 - 402index.io, x402scan, x402-trust (verified provider), Stoa, Glama, Glimind, AgentServiceRanking
 
 ## Payment
-- Network: Base (eip155:8453). Asset: USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`.
-- Pay to: `0xfC9b2aDFa0105CB6B3DA8E5EFA51191a2458C008`
+- Networks: Base (`eip155:8453`) and Solana mainnet (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`). Every 402 `accepts` array lists both.
+- Base: USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913` → pay to `0xfC9b2aDFa0105CB6B3DA8E5EFA51191a2458C008`
+- Solana: USDC `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v` → pay to `BKkiUb59rTc6UoJgQWfGnynPLEe2kDP8vwDr43VHu54g` (ATA `wXhsk5c3VsoDdTFMYweH5sPH7Uc7hdzXDR4AkZ9vU2o`)
 - Facilitator: `https://facilitator.payai.network` (override with `X402_FACILITATOR`).
 - Refund-safe: settlement happens only after the analysis is produced.
 
