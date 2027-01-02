@@ -27,6 +27,7 @@ Port: 8791. Stdlib only (`python3 server.py`), no dependencies, no API keys.
 - PayAI Bazaar discovery (all 6 endpoints: `/api/mint-risk` and the five slices)
 - gold-402: [MCP servers](https://github.com/Haustorium12/gold-402/blob/main/directory/mcp-servers.md) and [APIs](https://github.com/Haustorium12/gold-402/blob/main/directory/apis.md)
 - [awesome-mcp-servers (Sagargupta16)](https://github.com/Sagargupta16/awesome-mcp-servers) — Finance
+- [TensorBlock MCP Index](https://www.tensorblock.co/mcp/servers/mintrisk-netlify-app-2bb6e7c8) — Finance & Crypto (PR #14647 merged 02/01/2027)
 - 402index.io, x402scan, x402-trust (verified provider), Stoa, Glama, Glimind, AgentServiceRanking
 
 ## Payment
