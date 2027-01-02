@@ -23,6 +23,12 @@ Port: 8791. Stdlib only (`python3 server.py`), no dependencies, no API keys.
 - Glimind readiness: **100/100 grade A**, verified operator — https://glimind.com/server/mcp-registry%2Fio.github.indieeduck%2Fmintrisk
   [![MCP server status](https://glimind.com/badge/mcp-registry%2Fio.github.indieeduck%2Fmintrisk.svg)](https://glimind.com/server/mcp-registry%2Fio.github.indieeduck%2Fmintrisk?ref=badge)
 
+## Where it is listed
+- PayAI Bazaar discovery (all 6 endpoints: `/api/mint-risk` and the five slices)
+- gold-402: [MCP servers](https://github.com/Haustorium12/gold-402/blob/main/directory/mcp-servers.md) and [APIs](https://github.com/Haustorium12/gold-402/blob/main/directory/apis.md)
+- [awesome-mcp-servers (Sagargupta16)](https://github.com/Sagargupta16/awesome-mcp-servers) — Finance
+- 402index.io, x402scan, x402-trust (verified provider), Stoa, Glama, Glimind, AgentServiceRanking
+
 ## Payment
 - Network: Base (eip155:8453). Asset: USDC `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`.
 - Pay to: `0xfC9b2aDFa0105CB6B3DA8E5EFA51191a2458C008`
